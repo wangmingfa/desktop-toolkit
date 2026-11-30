@@ -208,6 +208,128 @@ lv_install_lazygit_gh() {
 
 # Nerd Font GitHub 安装兜底（Debian/Ubuntu 源里没有）：
 # 下载 JetBrainsMono Nerd Font 字体包 → ~/.local/share/fonts → 刷新字体缓存
+# ---------------------------------------------------------------------------
+# 终端字体自动设置（安装 Nerd Font 后调用；主流终端尽力而为，逐个尝试）
+# ---------------------------------------------------------------------------
+LV_FONT="JetBrainsMono Nerd Font"
+
+# 检测"当前正在运行"的终端：
+#   1) 环境变量最直接：TERM_PROGRAM（WezTerm/Ghostty/vscode 设置）、TERM（kitty/foot/
+#      alacritty/ghostty 各有专属值）
+#   2) 沿父进程链向上找终端模拟器进程名（GNOME Terminal 的 shell 宿主是
+#      gnome-terminal-server，comm 截断为 15 字符即 "gnome-terminal-"）
+#   找不到返回非零（如 ssh/CI/无 tty 环境），调用方自行兜底。
+lv_detect_current_terminal() {
+    case "${TERM_PROGRAM:-}" in
+        WezTerm) echo wezterm-gui; return 0 ;;
+        ghostty) echo ghostty; return 0 ;;
+    esac
+    case "${TERM:-}" in
+        xterm-kitty) echo kitty; return 0 ;;
+        foot|foot-extra) echo foot; return 0 ;;
+        alacritty) echo alacritty; return 0 ;;
+        xterm-ghostty|ghostty) echo ghostty; return 0 ;;
+    esac
+    local pid=$$ name
+    for _ in 1 2 3 4 5 6 7 8; do
+        name=$(ps -o comm= -p "$pid" 2>/dev/null) || break
+        case "$name" in
+            gnome-terminal-|gnome-terminal-server|konsole|kitty|alacritty|foot|ghostty|xfce4-terminal|wezterm-gui)
+                echo "$name"; return 0 ;;
+        esac
+        pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+        [ -n "$pid" ] && [ "$pid" -gt 1 ] || break
+    done
+    return 1
+}
+
+# 幂等更新配置行：有匹配行首的行则替换（多行只保留一条），否则追加到文件尾
+lv_conf_setline() { # <文件> <行首正则> <整行>
+    local f="$1" re="$2" line="$3" tmp
+    [ "$f" = "" ] && return 1
+    mkdir -p "$(dirname "$f")" || return 1
+    [ -f "$f" ] || : > "$f"
+    if grep -qE "^${re}" "$f" 2>/dev/null; then
+        tmp="$f.$$"
+        awk -v re="^${re}" -v line="$line" \
+            '$0 ~ re { if (!d) { print line; d=1 } ; next } { print }' \
+            "$f" > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; return 1; }
+    else
+        echo "$line" >> "$f"
+    fi
+}
+
+lv_apply_terminal_font() {
+    local f="$LV_FONT" applied=""
+    # 标注"当前终端"（只影响提示文案，配置仍会对所有检测到的终端执行）
+    local cur; cur=$(lv_detect_current_terminal 2>/dev/null || true)
+    if [ -n "$cur" ]; then
+        log "当前终端: $cur"
+    fi
+    # GNOME Terminal（dconf profile，逐个 profile 写字体）
+    if command -v dconf >/dev/null 2>&1 && pgrep -f gnome-terminal-server >/dev/null 2>&1; then
+        local prof any=0
+        while IFS= read -r prof; do
+            [[ "$prof" == :* ]] || continue   # 只处理 :uuid/ 的 profile
+            prof="${prof%/}"
+            dconf write "/org/gnome/terminal/legacy/profiles:/$prof/font" "'$f 10'" >/dev/null 2>&1 || true
+            dconf write "/org/gnome/terminal/legacy/profiles:/$prof/use-system-font" "false" >/dev/null 2>&1 || true
+            any=1
+        done < <(dconf list /org/gnome/terminal/legacy/profiles:/ 2>/dev/null)
+        [ "$any" = 1 ] && applied+="gnome-terminal "
+    fi
+    # Kitty
+    if [ -d "$HOME/.config/kitty" ] || command -v kitty >/dev/null 2>&1; then
+        lv_conf_setline "$HOME/.config/kitty/kitty.conf" '^font_family' "font_family $f" \
+            && applied+="kitty "
+    fi
+    # Alacritty（toml；已有 [font] 段则不动）
+    if [ -d "$HOME/.config/alacritty" ] || command -v alacritty >/dev/null 2>&1; then
+        local af="$HOME/.config/alacritty/alacritty.toml"
+        if [ -f "$af" ] && grep -q '^\[font\]' "$af"; then
+            log "Alacritty 已有 [font] 配置，跳过（如需更换请手动改 $af）"
+        else
+            lv_conf_setline "$af" '^\[font\]' "[font]" \
+                && printf 'normal = { family = "%s", style = "Regular" }\n' "$f" >> "$af" \
+                && applied+="alacritty "
+        fi
+    fi
+    # foot
+    if [ -d "$HOME/.config/foot" ] || command -v foot >/dev/null 2>&1; then
+        lv_conf_setline "$HOME/.config/foot/foot.ini" '^font=' "font=$f:size=10" \
+            && applied+="foot "
+    fi
+    # Ghostty
+    if [ -d "$HOME/.config/ghostty" ] || command -v ghostty >/dev/null 2>&1; then
+        lv_conf_setline "$HOME/.config/ghostty/config" '^font-family' "font-family = $f" \
+            && applied+="ghostty "
+    fi
+    # xfce4-terminal（terminalrc）
+    if [ -d "$HOME/.config/xfce4/terminal" ] || command -v xfce4-terminal >/dev/null 2>&1; then
+        lv_conf_setline "$HOME/.config/xfce4/terminal/terminalrc" '^FontName' "FontName=$f 10" \
+            && applied+="xfce4-terminal "
+    fi
+    # Konsole（写默认 profile 的 Font 行）
+    if [ -d "$HOME/.local/share/konsole" ] || [ -f "$HOME/.config/konsolerc" ]; then
+        local pf
+        pf=$(awk -F= '/^\[General\]/{g=1; next} g && /^DefaultProfile=/{print $2; exit}' "$HOME/.config/konsolerc" 2>/dev/null)
+        [ -z "$pf" ] && pf="default.profile"
+        local kf="$HOME/.local/share/konsole/$pf"
+        if [ -f "$kf" ]; then
+            lv_conf_setline "$kf" '^Font=' "Font=$f,10" && applied+="konsole "
+        fi
+    fi
+    if [ -n "$applied" ]; then
+        log "✅ 已为以下终端设置字体 '$f'：$applied"
+        log "   重启终端（或新开标签页）后生效"
+    fi
+    # 未自动支持的终端给手动提示
+    if command -v wezterm >/dev/null 2>&1; then
+        log "⚠ WezTerm 请在 ~/.wezterm.lua 中手动设置: wezterm.font('$f')"
+    fi
+    [ -n "$applied" ] || log "未检测到可自动配置的终端，请手动把终端字体设为 '$f'"
+}
+
 lv_install_nerdfont_gh() {
     local url tmp fdir
     fdir="$HOME/.local/share/fonts/NerdFonts"
@@ -225,7 +347,7 @@ lv_install_nerdfont_gh() {
     rm -f "$tmp"
     command -v fc-cache >/dev/null 2>&1 && fc-cache -f "$fdir" >/dev/null 2>&1 || true
     log "Nerd Font (JetBrainsMono) → $fdir"
-    log "请把终端字体设为 'JetBrainsMono Nerd Font' 才能显示图标"
+    lv_apply_terminal_font
 }
 
 # ---------------------------------------------------------------------------
@@ -317,6 +439,8 @@ lv_do_install() { # <可选id...>
                 err "$name 安装失败（包名: ${pkg:-未知}）"
                 [ "$(lv_kind "$id")" = req ] && return 1
             fi
+            # 官方包装的 Nerd Font 也自动配置终端字体
+            [ "$id" = nerdfont ] && lv_apply_terminal_font || true
         fi
     done
     return 0
@@ -350,8 +474,15 @@ lv_setup_config() {
 
 lv_install_flow() {
     local distro; distro=$(lv_distro)
-    local -a sel=()
     local c id name pkg st
+    # 可选件默认全部勾选（一键语义；已装的自动跳过）——初始勾选集写入状态文件，
+    # 之后由 dt_menu 内部维护（空格/回车切换、a/i 全选反选），这里只读回传结果。
+    local -a sel0=()
+    while IFS='|' read -r id name kind _; do
+        [ "$kind" = opt ] || continue
+        [ "$(lv_status "$id")" = ok ] || sel0+=("$id")
+    done < <(lv_catalog)
+    dt_checked_write "${sel0[@]}"
     while true; do
         local -a rows=()
         while IFS='|' read -r id name kind _ _ _ _ _ _ _; do
@@ -359,43 +490,35 @@ lv_install_flow() {
             st=$(lv_status "$id")
             pkg=$(lv_pkg "$id")
             if [ "$st" = ok ]; then
-                rows+=("inst-$id|[✓] $name|已安装，将自动跳过（无需勾选）")
+                rows+=("inst-$id|[✓] $name|已安装，将自动跳过（无需勾选）|off")
+            elif dt_checked "$id"; then
+                rows+=("$id|[✓] $name|可选（包: ${pkg}）")
             else
-                local in_sel=0 x
-                for x in "${sel[@]}"; do [ "$x" = "$id" ] && in_sel=1; done
-                if [ "$in_sel" = 1 ]; then
-                    rows+=("$id|[x] $name|可选（包: ${pkg}）")
-                else
-                    rows+=("$id|[ ] $name|可选（包: ${pkg}）")
-                fi
+                rows+=("$id|[ ] $name|可选（包: ${pkg}）")
             fi
         done < <(lv_catalog)
-        rows+=("__install|▶ 开始安装|必选依赖自动装；已勾选可选 ${#sel[@]} 个" "back|← 返回|")
+        rows+=("__install|开始安装|必选依赖自动装；已勾选可选 $(dt_checked_count) 个" "back|← 返回|")
 
         c=$(dt_menu "LazyVim 一键安装" \
-            "必选依赖(git/neovim)自动处理；[x] 为可选件，点击条目切换勾选；[✓] 已装自动跳过。" \
+            "必选依赖(git/neovim)自动处理；空格/回车勾选（[ ]↔[✓]），a 全选，i 反选；灰色 [✓] 已装自动跳过。" \
             "${rows[@]}") || return 0
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
             __install)
-                lv_do_install "${sel[@]}" && lv_setup_config
-                return 0
+                local -a chosen=()
+                while IFS='|' read -r id name kind _; do
+                    [ "$kind" = opt ] || continue
+                    dt_checked "$id" && chosen+=("$id")
+                done < <(lv_catalog)
+                if ! lv_do_install "${chosen[@]}"; then
+                    return 1   # 安装失败，留在菜单排查
+                fi
+                lv_setup_config
+                exit 0   # 安装成功：结束本模块（从 main.sh 进入则回到应用安装菜单）
                 ;;
             inst-*) dt_info "$(lv_field "${c#inst-}" 2) 已安装，将自动跳过。" ;;
-            *)
-                local found=0 x
-                for x in "${sel[@]}"; do
-                    [ "$x" = "$c" ] && found=1
-                done
-                if [ "$found" = 1 ]; then
-                    local -a news=()
-                    for x in "${sel[@]}"; do [ "$x" != "$c" ] && news+=("$x"); done
-                    sel=("${news[@]}")
-                else
-                    sel+=("$c")
-                fi
-                ;;
+            *) : ;;   # 勾选行由 dt_menu 内部处理（状态在状态文件里）
         esac
     done
 }

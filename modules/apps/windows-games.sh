@@ -87,11 +87,12 @@ wg_install() { # 勾选安装运行环境
         wg_err "当前发行版不受支持。请手动安装 wine/lutris/steam（见包管理器）。"
         return 1
     fi
-    local -a sel=()
+    local -a sel0=()
     local id req
     while IFS='|' read -r i r _ _ _ _ _; do
-        [ "$r" = 0 ] && sel+=("$i")
+        [ "$r" = 0 ] && sel0+=("$i")
     done < <(wg_catalog)
+    dt_checked_write "${sel0[@]}"
 
     while true; do
         local -a rows=()
@@ -103,29 +104,21 @@ wg_install() { # 勾选安装运行环境
             [ -n "$note" ] && d="$d（${note}）"
             if [ "$r" = 1 ]; then
                 rows+=("req-$i|[*] $pkg|$d（必须）")
-            elif wg_in_sel "$i" "${sel[@]}"; then
-                rows+=("$i|[x] $pkg|$d")
+            elif dt_checked "$i"; then
+                rows+=("$i|[✓] $pkg|$d")
             else
                 rows+=("$i|[ ] $pkg|$d")
             fi
         done < <(wg_catalog)
         rows+=("__install|▶ 安装所选|需 sudo，下载较大" "back|← 返回|")
         local c
-        c=$(dt_menu "Windows 游戏运行环境（$distro）" "*必须(Wine/Lutris)；[x]可选勾选，点击切换。" "${rows[@]}") || return 0
+        c=$(dt_menu "Windows 游戏运行环境（$distro）" "*必须(Wine/Lutris)；☑ 可选勾选，空格/回车切换。" "${rows[@]}") || return 0
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
             __install) break ;;
             req-*) : ;;
-            *)
-                if wg_in_sel "$c" "${sel[@]}"; then
-                    local -a news=(); local x
-                    for x in "${sel[@]}"; do [ "$x" != "$c" ] && news+=("$x"); done
-                    sel=("${news[@]}")
-                else
-                    sel+=("$c")
-                fi
-                ;;
+            *) : ;;   # 勾选行由 dt_menu 内部处理（状态在状态文件里）
         esac
     done
 
@@ -137,7 +130,8 @@ wg_install() { # 勾选安装运行环境
         pkg=$(wg_pkg "$i"); [ -n "$pkg" ] && pkgs+=("$pkg")
     done < <(wg_catalog)
     # 勾选的可选包
-    for id in "${sel[@]}"; do
+    for id in "${sel0[@]}"; do
+        dt_checked "$id" || continue
         pkg=$(wg_pkg "$id"); [ -n "$pkg" ] && pkgs+=("$pkg")
     done
     [ "${#pkgs[@]}" -eq 0 ] && { wg_err "当前发行版无可用包（检查第三方源）"; return 1; }

@@ -35,6 +35,7 @@ desktop-toolkit/
     │   ├── niri-doctor.sh       # Niri 环境体检 + 一键修复
     │   └── env-doctor.sh        # 通用环境体检(磁盘/内存/服务/更新/输入法)
     ├── apps/                # 应用安装(由 main.sh 的 sub_apps 列出)
+    │   ├── chrome.sh            # Chrome 浏览器(加官方软件源 → dnf/apt/AUR 安装，免下载安装包)
     │   ├── uu-remote.sh         # UU 远程 Linux 被控端 安装/登录/体检/卸载
     │   ├── shells.sh            # Shell 安装器(fish/nushell/zsh/elvish…，勾选装 + 设默认)
     │   └── wowtype.sh           # WowType 输入法(fcitx5 插件) 安装/体检/卸载
@@ -64,7 +65,9 @@ desktop-toolkit/
    - **stdout/stderr**：TUI 的菜单文本/提示一律走 **stderr**，`dt_menu` 的 stdout 只输出所选 key（它常被 `c=$(dt_menu ...)` 捕获；若提示打到 stdout 会被吞掉，且前导换行会让 `case` 匹配失败）。
    - **ui.sh 无多选，勾选-确认模式要自建**：`dt_menu` 是单选；需要"多选/复选框"（如 de-installer 可选依赖去掉勾选）时，用"**点击切换 + 确认安装**"模式：
      - 可选依赖**默认全勾选**（一键语义），数组 `sel` 存勾选 id；`de_in_sel <id> "${sel[@]}"` 判断，选中即从数组移除（重建数组），未选则加入。
-     - 行标签 `[*]`=必须（key 加 `req-` 前缀，case `req-*)` 为 no-op 不可取消）/ `[x]`/`[ ]`=可选；`__install`/`back` 用 `__` 前缀特殊 key，避免与包 id 冲突。
+     - 行标签 `[✓]`/`[ ]`=可选勾选（勾选状态由 dt_menu 内部维护，经状态文件回传，调用方用 `dt_checked <key>` 查询）；已装/不可取消的行在第 4 字段加 `off`（如 `inst-x|[✓] 名|说明|off`），渲染为灰色禁用；`__install`/`back` 用 `__` 前缀特殊 key，避免与包 id 冲突。
+     - **TUI 勾选菜单支持 a 全选 / i 反选**：dt_menu 交互模式按 `a`/`i` 返回 `__all`/`__invert`
+       特殊 key，调用方 case 里重建 `sel` 数组（候选集 = 未安装的可选项）；非 tty 数字菜单无此键。
      - 每行可加 `✓已装` 标记（`rpm -q "$pkg"` 判断），用户能看到哪些已装。
      - 安装只装**必须 + 勾选的可选**，`dnf install -y`；装完提示注销登录界面选会话。
    - **取消语义**：TUI 下回车/无效/EOF 返回**非零**（与 GUI 分支 zenity 取消一致），调用方用 `|| return 0`（回上级）/ `|| exit 0`（退出）；`|| continue` 在 `while true` 菜单循环里会死循环，**不要用**。

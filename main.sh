@@ -245,6 +245,7 @@ sub_apps() {
             "qemu-installer|QEMU/KVM 虚拟机|QEMU+libvirt+UEFI+建虚拟机(装完直接加VM)" \
             "shells|Shell 安装器|fish/nushell/zsh 等(勾选装 / 切换 / 设默认)" \
             "lazyvim|LazyVim 一键安装|Neovim IDE 配置(依赖预检 / 可选件勾选装)" \
+            "chrome|Chrome 浏览器|加官方软件源 → 包管理器安装(免下载安装包)" \
             "back|← 返回主菜单|") || return 0
         [ "$c" = back ] && return 0
         [ "$c" = __quit ] && exit 0
@@ -265,6 +266,8 @@ sub_apps() {
                 bash "$DT_ROOT/modules/apps/shells.sh" ;;
             lazyvim)
                 bash "$DT_ROOT/modules/apps/lazyvim.sh" ;;
+            chrome)
+                bash "$DT_ROOT/modules/apps/chrome.sh" ;;
         esac
     done
 }

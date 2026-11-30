@@ -147,12 +147,13 @@ de_in_sel() { # de_in_sel <id> <sel...>
 
 de_menu_select() { # <gnome|kde>
     local de="$1"
-    local -a sel=()
+    local -a sel0=()
     local id req
-    # 可选依赖默认全勾选（一键安装；用户可去掉勾选）
+    # 可选依赖默认全勾选（一键安装；用户可去掉勾选）——状态由 dt_menu 内部维护
     while IFS='|' read -r d i r _; do
-        [ "$d" = "$de" ] && [ "$r" = 0 ] && sel+=("$i")
+        [ "$d" = "$de" ] && [ "$r" = 0 ] && sel0+=("$i")
     done < <(de_catalog)
+    dt_checked_write "${sel0[@]}"
 
     local nreq nopt
     nreq=$(de_count "$de" 1); nopt=$(de_count "$de" 0)
@@ -169,8 +170,8 @@ de_menu_select() { # <gnome|kde>
             rpm -q "$pkg" >/dev/null 2>&1 && ins=" ✓已装"
             if [ "$r" = 1 ]; then
                 rows+=("req-$i|[*] $pkg|${purpose}${ins}（必须）")
-            elif de_in_sel "$i" "${sel[@]}"; then
-                rows+=("$i|[x] $pkg|${purpose}${ins}")
+            elif dt_checked "$i"; then
+                rows+=("$i|[✓] $pkg|${purpose}${ins}")
             else
                 rows+=("$i|[ ] $pkg|${purpose}${ins}")
             fi
@@ -178,23 +179,22 @@ de_menu_select() { # <gnome|kde>
         rows+=("__install|▶ 安装所选|已勾选 ${#sel[@]} 可选 + $nreq 必须，需 sudo" "back|← 返回|")
 
         local c
-        c=$(dt_menu "$de 依赖选择（*必须不可取消 / [x]可选勾选，点击切换）" \
+        c=$(dt_menu "$de 依赖选择（*必须不可取消 / ☑ 可选勾选，空格/回车切换）" \
             "共 $nreq 必须 + $nopt 可选；可选默认全勾，点击取消。" \
             "${rows[@]}") || return 0
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
-            __install) de_do_install "$de" "${sel[@]}"; return 0 ;;
+            __install)
+                local -a chosen=()
+                while IFS='|' read -r d i r pkg purpose; do
+                    [ "$d" = "$de" ] || continue
+                    [ "$r" = 0 ] || continue
+                    dt_checked "$i" && chosen+=("$i")
+                done < <(de_catalog)
+                de_do_install "$de" "${chosen[@]}"; return 0 ;;
             req-*) : ;;  # 必须依赖不可取消
-            *)
-                if de_in_sel "$c" "${sel[@]}"; then
-                    local -a news=(); local x
-                    for x in "${sel[@]}"; do [ "$x" != "$c" ] && news+=("$x"); done
-                    sel=("${news[@]}")
-                else
-                    sel+=("$c")
-                fi
-                ;;
+            *) : ;;   # 勾选行由 dt_menu 内部处理（状态在状态文件里）
         esac
     done
 }

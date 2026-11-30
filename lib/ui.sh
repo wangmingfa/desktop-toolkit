@@ -8,12 +8,29 @@
 GUI="${GUI:-$(dt_detect_gui)}"
 
 # 全局退出标志：dt_menu 追加"退出程序"项，选中即写标志并返回 __quit；
-# 各菜单循环加 __quit) exit 0 实现从任意层级直接退出；main.sh 子菜单循环顶
+# 各菜单循环加 __quit) exit 0 处理；main.sh 子菜单循环顶
 # 再查标志，让"模块内退出"连带退出主程序（模块是子进程，exit 杀不到父进程）。
 DT_QUIT_FLAG="${DT_QUIT_FLAG:-${TMPDIR:-/tmp}/dt_quit_flag}"
 dt_quit_set() { touch "$DT_QUIT_FLAG"; }
 dt_quit_clear() { rm -f "$DT_QUIT_FLAG"; }
 dt_quit_pending() { [ -f "$DT_QUIT_FLAG" ]; }
+
+# 勾选菜单的状态回传：dt_menu 常被 $( ) 捕获调用（子进程），全局变量传不出来，
+# 所以勾选集写在固定文件里（每行一个 key），调用方用 dt_checked <key> 查询。
+DT_CHECKED_FILE="${DT_CHECKED_FILE:-${TMPDIR:-/tmp}/dt_checked_file}"
+dt_checked() { # <key> → 0=已勾选
+    [ -f "$DT_CHECKED_FILE" ] && grep -qxF "$1" "$DT_CHECKED_FILE" 2>/dev/null
+}
+dt_checked_write() { # <key...> �体重写勾选文件（无参=清空）
+    : > "$DT_CHECKED_FILE" 2>/dev/null || return 0
+    local k
+    for k in "$@"; do echo "$k" >> "$DT_CHECKED_FILE"; done
+}
+dt_checked_count() {
+    local n=""
+    n=$(grep -c . "$DT_CHECKED_FILE" 2>/dev/null || true)
+    echo "${n:-0}"
+}
 
 # dt_menu：GUI 用 zenity/kdialog；GUI=none 时退化为文本菜单(TUI)。
 # 行格式: "key|label|desc[|gui]" —— 第 4 字段为 gui 表示"需要 GUI 环境"，
@@ -56,12 +73,25 @@ dt_menu() { # title text "key|label|desc[|gui]" ...
         # TUI：交互终端用"备用屏幕 + 方向键选择"；非 tty（管道/CI/测试）退化为数字菜单。
         # 菜单/提示走 stderr（dt_menu 常被 $( ) 捕获返回值，stdout 只输出所选 key）。
         if [[ -t 2 ]]; then
-            # ---- 交互模式：备用屏幕 + 高亮移动 ----
-            local -a labels=()
-            local _k _seq
+            # ---- 交互模式：备用屏幕 + 高亮移动 + 内部勾选状态 ----
+            # 勾选行([x]/[ ])的状态在 dt_menu 内部维护：空格/回车就地切换（不退出菜单，
+            # 无闪烁、焦点不丢），a/i 全选反选；返回时经状态文件回传给调用方。
+            local -a labels=() ckeys=()
+            local -A checked=()
+            local _k _seq _cb=""
             for row in "${rows[@]}"; do
-                IFS='|' read -r _k label desc _ <<< "$row"
-                labels+=("$label"$'\v'"$desc")
+                IFS='|' read -r _k label desc needgui <<< "$row"
+                local st=0
+                if [ "$needgui" = off ]; then
+                    st=1; label="${label#\[✓] }"   # 第 4 字段 off = 禁用行（灰显，不可勾选）
+                elif [[ "$label" == '[x]'* || "$label" == '☑'* || "$label" == '[✓]'* ]]; then
+                    checked[$_k]=1; _cb=1; label="${label#\[x\] }"; label="${label#☑ }"; label="${label#\[✓] }"
+                elif [[ "$label" == '☐'* || "$label" == '[ ]'* ]]; then
+                    checked[$_k]=0; _cb=1; label="${label#☐ }"; label="${label#\[ \] }"
+                fi
+                # 分隔符用 \x1f（非空白，read 不折叠；\v 属空白字符会被折叠导致字段错位）
+                labels+=("$label"$'\x1f'"$desc"$'\x1f'"$st")
+                ckeys+=("$_k")
             done
             local n=${#rows[@]} sel=0 i key pressed=""
             [ "$n" -eq 0 ] && { echo "  （无可用选项，本菜单在 TUI 模式下为空）" >&2; return 0; }
@@ -71,14 +101,31 @@ dt_menu() { # title text "key|label|desc[|gui]" ...
                 echo "──────────────── $title ────────────────" >&2
                 [ -n "$text" ] && echo "$text" >&2
                 for (( i = 0; i < n; i++ )); do
-                    IFS=$'\v' read -r label desc <<< "${labels[$i]}"
+                    IFS=$'\x1f' read -r label desc st <<< "${labels[$i]}"
+                    # 禁用行（[✓] 已装/不可取消）：整行灰显，不参与勾选
+                    if [ "${st:-0}" = 1 ]; then
+                        if (( i == sel )); then
+                            printf '\033[90m > [✓] %-28s %s\033[0m\n' "$label" "${desc:+($desc)}" >&2
+                        else
+                            printf '\033[90m   [✓] %-28s %s\033[0m\n' "$label" "${desc:+($desc)}" >&2
+                        fi
+                        continue
+                    fi
+                    local mark="" ck
+                    ck="${checked[${ckeys[$i]}]:-}"
+                    [ "$ck" = 1 ] && mark="[✓] " || mark="[ ] "
+                    [ -z "$ck" ] && mark=""
                     if (( i == sel )); then
-                        printf '\033[7m ▶ %-28s %s\033[0m\n' "$label" "${desc:+($desc)}" >&2
+                        printf '\033[7m > %s%-28s %s\033[0m\n' "$mark" "$label" "${desc:+($desc)}" >&2
                     else
-                        printf '   %-28s %s\n' "$label" "${desc:+($desc)}" >&2
+                        printf '   %s%-28s %s\n' "$mark" "$label" "${desc:+($desc)}" >&2
                     fi
                 done
-                echo "  ↑/↓ 或 j/k 移动，回车确认，q/Esc 取消" >&2
+                if [ -n "$_cb" ]; then
+                    echo "  ↑/↓ 移动，空格/回车 勾选/确认，a 全选，i 反选，q 取消" >&2
+                else
+                    echo "  ↑/↓ 或 j/k 移动，回车确认，q/Esc 取消" >&2
+                fi
                 read -rsn1 _k || break        # EOF → 取消
                 case "$_k" in
                     $'\x1b')                  # ESC：可能是方向键序列，也可能单独退出
@@ -91,13 +138,32 @@ dt_menu() { # title text "key|label|desc[|gui]" ...
                             pressed="cancel"; break
                         fi
                         ;;
-                    $'\x0d'|$'\x0a'|'') pressed="ok"; break ;;       # 回车确认
+                    $'\x0d'|$'\x0a'|''|' ')        # 回车确认；勾选行上=就地切换（不退出）
+                        key="${ckeys[$sel]}"
+                        if [ -n "${checked[$key]:-}" ]; then
+                            checked[$key]=$(( 1 - checked[$key] ))
+                        else
+                            pressed="ok"; break
+                        fi
+                        ;;
+                    'a'|'A')                        # 全选（勾选行全置 1）
+                        [ -n "$_cb" ] && for i in "${!checked[@]}"; do checked[$i]=1; done
+                        ;;
+                    'i'|'I')                        # 反选（勾选行取反）
+                        [ -n "$_cb" ] && for i in "${!checked[@]}"; do checked[$i]=$(( 1 - checked[$i] )); done
+                        ;;
                     'j') (( sel = (sel + 1) % n )) ;;
                     'k') (( sel = (sel + n - 1) % n )) ;;
                     'q'|'Q'|'h'|'H'|$'\x7f') pressed="cancel"; break ;;
                 esac
             done
             printf '\033[?1049l' >&2          # 离开备用屏幕，还原主屏
+            # 勾选状态经状态文件回传（dt_menu 常在 $( ) 子进程里，全局变量传不出）
+            local -a _done=()
+            for i in "${!checked[@]}"; do
+                [ "${checked[$i]}" = 1 ] && _done+=("$i")
+            done
+            dt_checked_write "${_done[@]}"
             if [ "$pressed" = ok ]; then
                 IFS='|' read -r key _ _ _ <<< "${rows[$sel]}"
                 [ "$key" = __quit ] && dt_quit_set
@@ -127,8 +193,29 @@ dt_menu() { # title text "key|label|desc[|gui]" ...
         read -r choice || return 1
         [[ "$choice" =~ ^[0-9]+$ ]] || return 1
         [ "$choice" -ge 1 ] && [ "$choice" -le "$i" ] || return 1
-        IFS='|' read -r key _ _ _ <<< "${rows[$((choice-1))]}"
+        IFS='|' read -r key label _ _ <<< "${rows[$((choice-1))]}"
         [ "$key" = __quit ] && dt_quit_set
+        # 勾选行：从标签初始化状态 → 翻转选中行 → 状态文件回传（调用方重建行标签）
+        local -A checked=()
+        local _ck label2
+        for row in "${rows[@]}"; do
+            IFS='|' read -r _ck label2 _ <<< "$row"
+            if [ "$needgui" = off ]; then
+                checked[$_k]=1   # 禁用行不参与勾选，仅在渲染层灰显
+            elif [[ "$label2" == '[x]'* || "$label2" == '☑'* || "$label2" == '[✓]'* ]]; then
+                checked[$_ck]=1
+            elif [[ "$label2" == '☐'* || "$label2" == '[ ]'* ]]; then
+                checked[$_ck]=0
+            fi
+        done
+        if [ -n "${checked[$key]:-}" ]; then
+            checked[$key]=$(( 1 - checked[$key] ))
+            local -a _done=()
+            for _ck in "${!checked[@]}"; do
+                [ "${checked[$_ck]}" = 1 ] && _done+=("$_ck")
+            done
+            dt_checked_write "${_done[@]}"
+        fi
         echo "$key"
         fi
     fi

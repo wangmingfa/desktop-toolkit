@@ -155,10 +155,11 @@ q_install() {
         q_err "当前发行版 ${ID:-未知} 不在支持列表（Fedora/Ubuntu/Debian/Arch）。请手动安装 qemu + libvirt + ovmf。"
         return 1
     fi
-    local -a sel=()
+    local -a sel0=()
     while IFS='|' read -r i r _ _ _ _ _; do
-        [ "$r" = 0 ] && sel+=("$i")
+        [ "$r" = 0 ] && sel0+=("$i")
     done < <(q_catalog)
+    dt_checked_write "${sel0[@]}"
 
     while true; do
         local -a rows=()
@@ -169,29 +170,21 @@ q_install() {
             local d="$desc"
             if [ "$r" = 1 ]; then
                 rows+=("req-$i|[*] $pkg|$d（必须）")
-            elif q_in_sel "$i" "${sel[@]}"; then
-                rows+=("$i|[x] $pkg|$d")
+            elif dt_checked "$i"; then
+                rows+=("$i|[✓] $pkg|$d")
             else
                 rows+=("$i|[ ] $pkg|$d")
             fi
         done < <(q_catalog)
-        rows+=("__install|▶ 安装所选|需 sudo，下载较大" "back|← 返回|")
+        rows+=("__install|安装所选|需 sudo，下载较大" "back|← 返回|")
         local c
-        c=$(dt_menu "QEMU 虚拟化工具链（$distro）" "*必须(核心链路)；[x]可选勾选，点击切换。" "${rows[@]}") || return 0
+        c=$(dt_menu "QEMU 虚拟化工具链（$distro）" "*必须(核心链路)；☑ 可选勾选，空格/回车切换。" "${rows[@]}") || return 0
         [ "$c" = __quit ] && exit 0
         case "$c" in
             back) return 0 ;;
             __install) break ;;
             req-*) : ;;
-            *)
-                if q_in_sel "$c" "${sel[@]}"; then
-                    local -a news=(); local x
-                    for x in "${sel[@]}"; do [ "$x" != "$c" ] && news+=("$x"); done
-                    sel=("${news[@]}")
-                else
-                    sel+=("$c")
-                fi
-                ;;
+            *) : ;;   # 勾选行由 dt_menu 内部处理（状态在状态文件里）
         esac
     done
 
@@ -201,7 +194,8 @@ q_install() {
         [ "$r" = 1 ] || continue
         pkg=$(q_pkg "$i"); [ -n "$pkg" ] && pkgs+=("$pkg")
     done < <(q_catalog)
-    for i in "${sel[@]}"; do
+    for i in "${sel0[@]}"; do
+        dt_checked "$i" || continue
         pkg=$(q_pkg "$i"); [ -n "$pkg" ] && pkgs+=("$pkg")
     done
     [ "${#pkgs[@]}" -eq 0 ] && { q_err "当前发行版无可用包"; return 1; }

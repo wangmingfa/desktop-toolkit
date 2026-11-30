@@ -470,8 +470,10 @@ sh_list() {
 sh_in_sel() { local x; for x in "${@:2}"; do [ "$x" = "$1" ] && return 0; done; return 1; }
 
 sh_menu_select() {
-    local -a sel=()
+    local -a rows=()
     local c id name desc pkg ins
+    # 勾选状态由 dt_menu 内部维护（空格/回车切换，a/i 全选反选），初始全不勾
+    dt_checked_write
     while true; do
         local -a rows=()
         while IFS='|' read -r id name desc _ _ _ _ bin note; do
@@ -479,28 +481,35 @@ sh_menu_select() {
             ins=""
             if sh_installed "$id"; then
                 ins=" ✓已装"
-                rows+=("inst-$id|[✓] $name|已安装: $(sh_bin_path "$id")${ins}")
+                rows+=("inst-$id|[✓] $name|已安装: $(sh_bin_path "$id")${ins}|off")
             elif [ "$pkg" = THIRD ] || [ -z "$pkg" ]; then
-                rows+=("third-$id|[ ] $name|${desc}｜⚠ 需第三方源/不支持自动安装")
-            elif sh_in_sel "$id" "${sel[@]}"; then
-                rows+=("$id|[x] $name|${desc}（包: $pkg）")
+                rows+=("third-$id|[ ] $name|${desc}｜⚠ 需第三方源/不支持自动安装|off")
+            elif dt_checked "$id"; then
+                rows+=("$id|[✓] $name|${desc}（包: $pkg）")
             else
                 rows+=("$id|[ ] $name|${desc}（包: $pkg）")
             fi
         done < <(sh_catalog)
-        rows+=("__install|▶ 安装所选|已勾选 ${#sel[@]} 个，需 sudo" "back|← 返回|")
+        rows+=("__install|▶ 安装所选|已勾选 $(dt_checked_count) 个，需 sudo" "back|← 返回|")
 
-        c=$(dt_menu "Shell 安装（[x] 已勾选，点击切换）" \
+        c=$(dt_menu "Shell 安装（空格/回车勾选）" \
             "发行版: $(sh_distro)；[✓] 已装不可重复装；⚠ 项需第三方源，仅在命令行手动装。" \
             "${rows[@]}") || return 0
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
             __install)
-                if [ "${#sel[@]}" -eq 0 ]; then
-                    dt_info "还没有勾选任何 shell。\\n点击条目切换勾选（[ ] ↔ [x]），再点“安装所选”。"
+                if [ "$(dt_checked_count)" -eq 0 ]; then
+                    dt_info "还没有勾选任何 shell。\\n空格/回车切换勾选（[ ] ↔ [✓]），再选“安装所选”。"
                 else
-                    sh_do_install "${sel[@]}"
+                    local -a chosen=()
+                    while IFS='|' read -r id name desc _ _ _ _ bin note; do
+                        pkg=$(sh_pkg "$id")
+                        { [ "$pkg" = THIRD ] || [ -z "$pkg" ]; } && continue
+                        sh_installed "$id" && continue
+                        dt_checked "$id" && chosen+=("$id")
+                    done < <(sh_catalog)
+                    sh_do_install "${chosen[@]}"
                 fi
                 return 0
                 ;;
@@ -508,15 +517,7 @@ sh_menu_select() {
             third-*)
                 id="${c#third-}"
                 dt_info "$(sh_field "$id" 2) 无法自动安装\n\n$(sh_field "$id" 9)\n\n手动方法:\n  Fedora: 加微软源后 sudo dnf install powershell\n  Ubuntu/Debian: 用官方 .deb\n  Arch: AUR (powershell-bin)" ;;
-            *)
-                if sh_in_sel "$c" "${sel[@]}"; then
-                    local -a news=(); local x
-                    for x in "${sel[@]}"; do [ "$x" != "$c" ] && news+=("$x"); done
-                    sel=("${news[@]}")
-                else
-                    sel+=("$c")
-                fi
-                ;;
+            *) : ;;   # 勾选行由 dt_menu 内部处理（状态在状态文件里）
         esac
     done
 }
