@@ -6,10 +6,12 @@
 # Nerd Fonts 走 dt_download（GitHub release → 镜像回退），受限网络可用。
 # 安装到 ~/.local/share/fonts（用户级，无需 sudo），装完 fc-cache 重建缓存。
 #
-# 用法: install-fonts.sh [nerd|noto|menu]
-#   nerd  安装推荐 Nerd Fonts（JetBrainsMono / Hack / FiraCode）
-#   noto  安装 Noto CJK 中文字体（dnf，需 sudo）
-#   menu  交互选择（默认）
+# 用法: install-fonts.sh [nerd|noto|sarasa|wqy|status|menu]
+#   nerd   安装推荐 Nerd Fonts（JetBrainsMono / Hack / FiraCode）
+#   noto   安装 Noto CJK 中文字体（dnf，需 sudo）
+#   wqy    安装文泉驿微米黑（dnf，需 sudo；小字号 hinting 好于 Noto）
+#   sarasa 安装更纱黑体等宽版（Sarasa Mono SC，中英等宽 2:1）
+#   menu   交互选择（默认）
 # =============================================================================
 set -euo pipefail
 
@@ -23,6 +25,9 @@ err() { dt_err "$*"; }
 FONT_DIR="$HOME/.local/share/fonts"
 NERD_VERSION="v3.3.0"
 NERD_BASE="https://github.com/ryanoasis/nerd-fonts/releases/download/$NERD_VERSION"
+# 更纱黑体（Iosevka + 思源合并，中英等宽 2:1）；release 资产是 .7z，需 p7zip 解压
+SARASA_VERSION="v1.0.31"
+SARASA_URL="https://github.com/be5invis/Sarasa-Gothic/releases/download/$SARASA_VERSION/SarasaMonoSC-TTF-${SARASA_VERSION#v}.7z"
 
 # 推荐 Nerd Fonts: 名称|family 关键词(用于幂等判断)
 NERD_FONTS=(
@@ -79,20 +84,66 @@ install_noto() {
     fi
 }
 
+install_wqy() {
+    if fc-list 2>/dev/null | grep -qi "WenQuanYi Micro Hei"; then
+        log "文泉驿微米黑已安装"
+        return 0
+    fi
+    if command -v dnf >/dev/null 2>&1; then
+        log "安装文泉驿微米黑（需 sudo）..."
+        sudo dnf install -y wqy-microhei-fonts 2>/dev/null \
+            && fc-cache -f >/dev/null 2>&1 && log "文泉驿微米黑已安装" || err "dnf 安装失败（可手动 sudo dnf install wqy-microhei-fonts）"
+    else
+        err "非 dnf 发行版，请手动安装文泉驿微米黑"
+    fi
+}
+
+install_sarasa() {
+    if fc-list 2>/dev/null | grep -qi "Sarasa Mono SC"; then
+        log "更纱黑体已安装"
+        return 0
+    fi
+    if ! command -v 7z >/dev/null 2>&1; then
+        err "需要 7z 解压 .7z 包（可 sudo dnf install p7zip p7zip-plugins）"
+        return 1
+    fi
+    mkdir -p "$FONT_DIR"
+    local archive="$FONT_DIR/.sarasa-mono-sc.7z"
+    log "下载 Sarasa Mono SC $SARASA_VERSION（镜像回退）..."
+    dt_download "$SARASA_URL" "$archive" || return 1
+    mkdir -p "$FONT_DIR/SarasaMonoSC"
+    log "解压 + 刷新字体缓存..."
+    if 7z x -o"$FONT_DIR/SarasaMonoSC" "$archive" >/dev/null 2>&1; then
+        rm -f "$archive"
+        fc-cache -f "$FONT_DIR" >/dev/null 2>&1
+        log "更纱黑体已安装到 $FONT_DIR/SarasaMonoSC（终端选 Sarasa Mono SC）"
+    else
+        err "解压失败（7z 包损坏或 p7zip 未装好）"
+        rm -f "$archive"
+        return 1
+    fi
+}
+
 menu() {
     while true; do
         local c
         c=$(dt_menu "字体安装" "终端/顶栏等宽与图标字体（用户级，无需 sudo；中文需 sudo）" \
             "nerd|安装推荐 Nerd Fonts|JetBrainsMono / Hack / FiraCode（镜像下载）" \
             "noto|安装 Noto CJK 中文字体|dnf，需 sudo" \
+            "wqy|安装文泉驿微米黑|小字号渲染清晰，dnf 需 sudo" \
+            "sarasa|安装更纱黑体等宽版|Sarasa Mono SC，终端中英等宽" \
             "status|查看已装字体|列出 Nerd/CJK 字体" \
             "back|← 返回|") || return 0
         case "$c" in
             nerd) install_nerd_all ;;
             noto) install_noto ;;
+            wqy) install_wqy ;;
+            sarasa) install_sarasa ;;
             status)
                 echo "已装 Nerd/JetBrains/Fira 字体: $(fc-list 2>/dev/null | grep -icE 'nerd|jetbrains|firacode' || true) 条"
-                echo "已装 CJK 字体: $(fc-list 2>/dev/null | grep -icE 'cjk|noto sans cjk' || true) 条" ;;
+                echo "已装 CJK 字体: $(fc-list 2>/dev/null | grep -icE 'cjk|noto sans cjk' || true) 条"
+                echo "已装文泉驿微米黑: $(fc-list 2>/dev/null | grep -ic 'WenQuanYi Micro Hei' || true) 条"
+                echo "已装更纱黑体: $(fc-list 2>/dev/null | grep -ic 'Sarasa Mono SC' || true) 条" ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac
@@ -102,9 +153,13 @@ menu() {
 case "${1:-menu}" in
     nerd) install_nerd_all ;;
     noto) install_noto ;;
+    wqy) install_wqy ;;
+    sarasa) install_sarasa ;;
     status)
         echo "已装 Nerd/JetBrains/Fira 字体: $(fc-list 2>/dev/null | grep -icE 'nerd|jetbrains|firacode' || true) 条"
-        echo "已装 CJK 字体: $(fc-list 2>/dev/null | grep -icE 'cjk|noto sans cjk' || true) 条" ;;
+        echo "已装 CJK 字体: $(fc-list 2>/dev/null | grep -icE 'cjk|noto sans cjk' || true) 条"
+        echo "已装文泉驿微米黑: $(fc-list 2>/dev/null | grep -ic 'WenQuanYi Micro Hei' || true) 条"
+        echo "已装更纱黑体: $(fc-list 2>/dev/null | grep -ic 'Sarasa Mono SC' || true) 条" ;;
     menu) menu ;;
-    *) echo "用法: install-fonts.sh [nerd|noto|status|menu]" >&2; exit 1 ;;
+    *) echo "用法: install-fonts.sh [nerd|noto|wqy|sarasa|status|menu]" >&2; exit 1 ;;
 esac
