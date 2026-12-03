@@ -251,6 +251,9 @@ _dt_run_impl() {
         g=$'\033[0;32m'; y=$'\033[0;33m'; n=$'\033[0m'
     fi
     bash "$@" || rc=$?
+    # 用户从模块内选了"退出程序"：模块已写退出标志并 exit，程序马上要结束，
+    # 不要再打"执行完成/按回车返回菜单"（父菜单循环顶部会 dt_quit_pending && exit 0）。
+    dt_quit_pending && return 0
     if [ "$rc" -eq 0 ]; then
         printf '\n%s✅ 执行完成（退出码 0）%s\n' "$g" "$n" >&2
     else
