@@ -160,7 +160,7 @@ q_net_ensure() {
     # 未定义则从标准 NAT 模板定义
     if ! q_net_defined; then
         q_log "默认 NAT 网络未定义，从标准模板定义..."
-        local xml
+        local xml deferr
         xml=$(mktemp) || return 1
         cat > "$xml" <<'EOF'
 <network>
@@ -172,14 +172,14 @@ q_net_ensure() {
   </ip>
 </network>
 EOF
-        if sudo virsh net-define "$xml" >/dev/null 2>&1; then
-            q_log "✅ 默认网络已定义"
-        else
-            q_err "默认网络定义失败（无法写 /etc/libvirt/qemu/networks/）。手动: sudo virsh net-define <标准NAT xml>"
+        if ! deferr=$(sudo virsh net-define "$xml" 2>&1); then
+            q_err "默认网络定义失败：$deferr"
+            q_err "排查: ① 网络守护进程是否接受连接（sudo virsh uri；sudo systemctl status virtnetworkd） ② /etc/libvirt/qemu/networks 是否可写 ③ SELinux（sudo ausearch -m avc -ts recent）"
             rm -f "$xml"
             return 1
         fi
         rm -f "$xml"
+        q_log "✅ 默认网络已定义"
     fi
     # 启动 + 自启 + 校验
     if q_net_active; then
