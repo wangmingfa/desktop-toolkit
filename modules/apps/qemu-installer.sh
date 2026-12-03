@@ -105,16 +105,24 @@ q_backend_state() {
     fi
 }
 
-# 默认 NAT 网络是否 active（virsh 无权限时用 sudo）
-q_net_active() {
+# 取 default 网络信息（无权限自动 sudo）；空=未定义或后端连不上
+q_net_info() {
     local out
     out=$(virsh net-info default 2>/dev/null || true)
     if [ -z "$out" ]; then
         out=$(sudo virsh net-info default 2>/dev/null || true)
     fi
-    printf '%s\n' "$out" \
-        | awk -F: '/^Active:/{gsub(/[ \t]/,"",$2); print $2}' \
-        | grep -qx yes
+    printf '%s\n' "$out"
+}
+
+# 默认 NAT 网络是否已定义（virsh net-info 有 Name 行）
+q_net_defined() {
+    q_net_info | grep -q '^Name:'
+}
+
+# 默认 NAT 网络是否运行中
+q_net_active() {
+    q_net_info | awk -F: '/^Active:/{gsub(/[ \t]/,"",$2); print $2}' | grep -qx yes
 }
 
 # 当前用户可用的 libvirt 组名（近期 Fedora/Debian/Ubuntu=libvirt，旧版 Debian 为 libvirtd）
@@ -129,6 +137,61 @@ q_in_sel() {
     local x
     for x in "${@:2}"; do [ "$x" = "$1" ] && return 0; done
     return 1
+}
+
+# 确保默认 NAT 网络已定义并运行（未定义则从标准模板定义；后端未跑先拉起）。
+# 返回 0=运行中，1=失败（已打印可操作的诊断）。
+q_net_ensure() {
+    local be st
+    q_has virsh || { q_err "未装 virsh，跳过默认网络"; return 1; }
+    # 后端必须运行，否则 virsh 连不上
+    be=$(q_backend)
+    st=$(q_backend_state)
+    if [ "$st" != active ]; then
+        q_log "⚠ libvirt 后端未运行（$st，$be），尝试重新拉起..."
+        if [ "$be" = virtqemud ]; then
+            sudo systemctl start virtqemud.socket virtnetworkd.socket 2>/dev/null || true
+        else
+            sudo systemctl start libvirtd 2>/dev/null || true
+        fi
+        st=$(q_backend_state)
+        [ "$st" != active ] && { q_err "libvirt 后端仍不可用（$st）。先修好后端再启用默认网络。手动: sudo systemctl start $( [ "$be" = virtqemud ] && echo 'virtqemud.socket virtnetworkd.socket' || echo libvirtd )"; return 1; }
+    fi
+    # 未定义则从标准 NAT 模板定义
+    if ! q_net_defined; then
+        q_log "默认 NAT 网络未定义，从标准模板定义..."
+        local xml
+        xml=$(mktemp) || return 1
+        cat > "$xml" <<'EOF'
+<network>
+  <name>default</name>
+  <forward mode='nat'/>
+  <bridge name='virbr0' stp='on' delay='0'/>
+  <ip address='192.168.122.1' netmask='255.255.255.0'>
+    <dhcp><range start='192.168.122.2' end='192.168.122.254'/></dhcp>
+  </ip>
+</network>
+EOF
+        if sudo virsh net-define "$xml" >/dev/null 2>&1; then
+            q_log "✅ 默认网络已定义"
+        else
+            q_err "默认网络定义失败（无法写 /etc/libvirt/qemu/networks/）。手动: sudo virsh net-define <标准NAT xml>"
+            rm -f "$xml"
+            return 1
+        fi
+        rm -f "$xml"
+    fi
+    # 启动 + 自启 + 校验
+    if q_net_active; then
+        sudo virsh net-autostart default >/dev/null 2>&1 || true
+        q_log "✅ 默认 NAT 网络 default 运行中（已设为自启）"
+        return 0
+    fi
+    local err
+    err=$(sudo virsh net-start default 2>&1) || { q_err "默认 NAT 网络启动失败：$err"; q_err "排查: ① $be 是否运行（systemctl status $( [ "$be" = virtqemud ] && echo virtnetworkd || echo libvirtd )） ② virsh net-list --all 看 default 是否存在 ③ 若桥 virbr0 被占用，先 sudo virsh net-destroy default && sudo virsh net-undefine default 再重跑"; return 1; }
+    sudo virsh net-autostart default >/dev/null 2>&1 || true
+    q_log "✅ 默认 NAT 网络已启动并设为自启"
+    return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -175,18 +238,8 @@ q_post_install() {
             q_err "加入 $grp 组失败。手动: sudo usermod -aG $grp \$USER"
         fi
     fi
-    # 3) 启用默认 NAT 网络（虚拟机联网）
-    if q_has virsh; then
-        if q_net_active; then
-            sudo virsh net-autostart default >/dev/null 2>&1 || true
-            q_log "✅ 默认 NAT 网络 default 运行中（已设为自启）"
-        elif sudo virsh net-start default 2>/dev/null; then
-            sudo virsh net-autostart default >/dev/null 2>&1 || true
-            q_log "✅ 默认 NAT 网络已启动并设为自启"
-        else
-            q_err "默认 NAT 网络启用失败。手动: sudo virsh net-start default"
-        fi
-    fi
+    # 3) 启用默认 NAT 网络（虚拟机联网）——未定义则自动定义，后端未跑先拉起
+    q_net_ensure || true
 }
 
 # ---------------------------------------------------------------------------
@@ -495,8 +548,10 @@ q_doctor() {
     if q_has virsh; then
         if q_net_active; then
             echo "  ${DT_GREEN}✓${DT_NC} 默认网络: default NAT 运行中（虚拟机可直接联网）"
+        elif q_net_defined; then
+            echo "  ${DT_YELLOW}⚠${DT_NC} 默认网络: default 已定义但未运行（1. 一键安装会启用）"
         else
-            echo "  ${DT_YELLOW}⚠${DT_NC} 默认网络: default NAT 未运行（1. 一键安装会启用）"
+            echo "  ${DT_RED}✗${DT_NC} 默认网络: default 未定义（1. 一键安装会从标准模板定义并启动）"
         fi
     fi
     # 磁盘空间（虚拟机镜像落盘位置）
