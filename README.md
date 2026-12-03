@@ -26,6 +26,9 @@ bash main.sh
 > 判定为"GUI 环境"的依据是 zenity/kdialog 是否存在；有 GUI 但没装它们时也会走 TUI，
 > 装任一即可恢复图形菜单（`sudo dnf install zenity` / `sudo pacman -S zenity`）。
 
+> **执行完不会一闪而过**：从菜单里运行任何模块后，都会显示"✅ 执行完成"或"⚠ 退出码 N"，
+> 并提示**按回车返回菜单**，方便查看刚才的输出、确认成功还是失败。非交互环境（管道/CI）自动跳过等待。
+
 > 配置中心现在默认打开**单窗口版（GTK4）**：左侧分类、右侧内容，切换分类只换页面，
 > 窗口不会关闭重开，Dock 上始终只有一个图标。GTK4 不可用时自动退回 zenity/kdialog 菜单版
 > （想强制用旧版：`DT_CONFIG_CLI=1 bash main.sh`）。
@@ -630,7 +633,7 @@ source "$DT_ROOT/lib/common.sh"
 source "$DT_ROOT/lib/ui.sh"
 ```
 
-3. 在 `main.sh` 对应分类菜单里加一个选项调用它；GUI 专属项在菜单行第 4 字段加 `|gui`（TUI 下自动隐藏）。
+3. 在 `main.sh` 对应分类菜单里加一个选项调用它；父菜单里用 `dt_run <脚本> [参数...]`（执行完会显示成功/失败并等回车，非交互环境自动跳过）。GUI 专属项在菜单行第 4 字段加 `|gui`（TUI 下自动隐藏）。
 4. 提交前跑一次自检（`bash -n` + 仓库踩坑模式检查）：
 
 ```bash

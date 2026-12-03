@@ -50,17 +50,17 @@ sub_appearance() {
         [ "$c" = __quit ] && exit 0
         case "$c" in
             kde)
-                bash "$APPEARANCE/kde-scheme.sh" ;;
+                dt_run "$APPEARANCE/kde-scheme.sh" ;;
             gnome)
-                bash "$APPEARANCE/gnome/gnome-config-center.sh" ;;
+                dt_run "$APPEARANCE/gnome/gnome-config-center.sh" ;;
             wbtn)
-                bash "$APPEARANCE/window-buttons.sh" ;;
+                dt_run "$APPEARANCE/window-buttons.sh" ;;
             fcitx5-style)
-                bash "$APPEARANCE/fcitx5-style.sh" ;;
+                dt_run "$APPEARANCE/fcitx5-style.sh" ;;
             mako-style)
-                bash "$APPEARANCE/mako-style.sh" ;;
+                dt_run "$APPEARANCE/mako-style.sh" ;;
             font-manager)
-                bash "$APPEARANCE/font-manager.sh" ;;
+                dt_run "$APPEARANCE/font-manager.sh" ;;
             list)
                 bash "$APPEARANCE/adjust-window.sh" list > /tmp/dt-config-list.txt 2>&1 || true
                 if [ "$GUI" = zenity ]; then
@@ -70,6 +70,7 @@ sub_appearance() {
                     kdialog --title "当前配置" --textbox /tmp/dt-config-list.txt 760 640 2>/dev/null || true
                 else
                     cat /tmp/dt-config-list.txt   # TUI: 直接终端打印
+                    dt_pause
                 fi ;;
         esac
     done
@@ -98,8 +99,7 @@ sub_network() {
                     "off|关闭镜像|移除重写" \
                     "status|查看状态|") || return 0
                 [ "$action" = __quit ] && exit 0
-                bash "$DT_ROOT/modules/network/github-mirror.sh" "$action"
-                dt_info "完成。查看/修改: 换 GH_PROXY 前缀后重跑 on。"
+                dt_run "$DT_ROOT/modules/network/github-mirror.sh" "$action"
                 ;;
             proxy)
                 local action url
@@ -112,12 +112,12 @@ sub_network() {
                     url=$(dt_ask_text "代理地址" "代理 URL（含协议）" "http://127.0.0.1:7890") || url="http://127.0.0.1:7890"
                     [ -n "$url" ] || url="http://127.0.0.1:7890"
                 fi
-                bash "$DT_ROOT/modules/network/proxy-setup.sh" "$action" "${url:-}"
+                dt_run "$DT_ROOT/modules/network/proxy-setup.sh" "$action" "${url:-}"
                 ;;
             speedtest)
-                bash "$DT_ROOT/modules/network/speedtest.sh" ;;
+                dt_run "$DT_ROOT/modules/network/speedtest.sh" ;;
             netmanager)
-                bash "$DT_ROOT/modules/network/netmanager.sh" ;;
+                dt_run "$DT_ROOT/modules/network/netmanager.sh" ;;
         esac
     done
 }
@@ -150,49 +150,47 @@ sub_wm() {
         case "$c" in
             niri-dms)
                 if dt_confirm "一键安装 niri + DMS（Dux Modular Shell）？\n需要网络 + sudo 密码，安装几分钟。"; then
-                    bash "$DT_ROOT/modules/wm/niri-dms.sh"
-                    dt_info "niri + DMS 安装流程结束。注销后登录界面选 niri 会话。"
+                    dt_run "$DT_ROOT/modules/wm/niri-dms.sh"
                 fi ;;
             niri-noctalia)
                 if dt_confirm "为当前 niri 配置 Noctalia 桌面外壳？\n需要 sudo 密码安装 noctalia（Fedora 45+ 默认源）。"; then
-                    bash "$DT_ROOT/modules/wm/niri-noctalia.sh"
-                    dt_info "niri + Noctalia 配置完成。注销后登录界面选 niri 会话。"
+                    dt_run "$DT_ROOT/modules/wm/niri-noctalia.sh"
                 fi ;;
             niri-shell-switch)
-                bash "$DT_ROOT/modules/wm/niri-shell-switch.sh"
+                dt_run "$DT_ROOT/modules/wm/niri-shell-switch.sh"
                 ;;
             niri-config)
-                bash "$DT_ROOT/modules/wm/niri-config.sh"
+                dt_run "$DT_ROOT/modules/wm/niri-config.sh"
                 ;;
             niri-tools)
-                bash "$DT_ROOT/modules/wm/niri-tools.sh"
+                dt_run "$DT_ROOT/modules/wm/niri-tools.sh"
                 ;;
             niri-wallpaper)
-                bash "$DT_ROOT/modules/wm/niri-wallpaper.sh"
+                dt_run "$DT_ROOT/modules/wm/niri-wallpaper.sh"
                 ;;
             dms-theme)
-                bash "$DT_ROOT/modules/wm/niri-dms-theme.sh"
+                dt_run "$DT_ROOT/modules/wm/niri-dms-theme.sh"
                 ;;
             dms-topbar)
-                bash "$DT_ROOT/modules/wm/dms-topbar.sh"
+                dt_run "$DT_ROOT/modules/wm/dms-topbar.sh"
                 ;;
             de-installer)
-                bash "$DT_ROOT/modules/wm/de-installer.sh"
+                dt_run "$DT_ROOT/modules/wm/de-installer.sh"
                 ;;
             wm-installer)
-                bash "$DT_ROOT/modules/wm/wm-installer.sh"
+                dt_run "$DT_ROOT/modules/wm/wm-installer.sh"
                 ;;
             niri-audio)
-                bash "$DT_ROOT/modules/wm/niri-audio.sh"
+                dt_run "$DT_ROOT/modules/wm/niri-audio.sh"
                 ;;
             wlsunset)
-                bash "$DT_ROOT/modules/wm/niri-wlsunset.sh"
+                dt_run "$DT_ROOT/modules/wm/niri-wlsunset.sh"
                 ;;
             niri-keybinds)
-                bash "$DT_ROOT/modules/wm/niri-keybinds.sh"
+                dt_run "$DT_ROOT/modules/wm/niri-keybinds.sh"
                 ;;
             niri-ime)
-                bash "$DT_ROOT/modules/wm/niri-ime.sh"
+                dt_run "$DT_ROOT/modules/wm/niri-ime.sh"
                 ;;
         esac
     done
@@ -224,7 +222,7 @@ sub_system() {
         [ "$c" = back ] && return 0
         [ "$c" = __quit ] && exit 0
         for f in "${files[@]}"; do
-            [ "$(basename "$f" .sh)" = "$c" ] && bash "$f"
+            [ "$(basename "$f" .sh)" = "$c" ] && dt_run "$f"
         done
     done
 }
@@ -251,23 +249,23 @@ sub_apps() {
         [ "$c" = __quit ] && exit 0
         case "$c" in
             uu-remote)
-                bash "$DT_ROOT/modules/apps/uu-remote.sh" ;;
+                dt_run "$DT_ROOT/modules/apps/uu-remote.sh" ;;
             wowtype)
-                bash "$DT_ROOT/modules/apps/wowtype.sh" ;;
+                dt_run "$DT_ROOT/modules/apps/wowtype.sh" ;;
             app-installer)
-                bash "$DT_ROOT/modules/apps/app-installer.sh" ;;
+                dt_run "$DT_ROOT/modules/apps/app-installer.sh" ;;
             flatpak-mgr)
-                bash "$DT_ROOT/modules/apps/flatpak-mgr.sh" ;;
+                dt_run "$DT_ROOT/modules/apps/flatpak-mgr.sh" ;;
             windows-games)
-                bash "$DT_ROOT/modules/apps/windows-games.sh" ;;
+                dt_run "$DT_ROOT/modules/apps/windows-games.sh" ;;
             qemu-installer)
-                bash "$DT_ROOT/modules/apps/qemu-installer.sh" ;;
+                dt_run "$DT_ROOT/modules/apps/qemu-installer.sh" ;;
             shells)
-                bash "$DT_ROOT/modules/apps/shells.sh" ;;
+                dt_run "$DT_ROOT/modules/apps/shells.sh" ;;
             lazyvim)
-                bash "$DT_ROOT/modules/apps/lazyvim.sh" ;;
+                dt_run "$DT_ROOT/modules/apps/lazyvim.sh" ;;
             chrome)
-                bash "$DT_ROOT/modules/apps/chrome.sh" ;;
+                dt_run "$DT_ROOT/modules/apps/chrome.sh" ;;
         esac
     done
 }
@@ -286,8 +284,8 @@ sub_dev() {
         [ "$c" = back ] && return 0
         [ "$c" = __quit ] && exit 0
         case "$c" in
-            setup) bash "$DT_ROOT/modules/dev/setup-dev.sh" ;;
-            fonts) bash "$DT_ROOT/modules/dev/install-fonts.sh" ;;
+            setup) dt_run "$DT_ROOT/modules/dev/setup-dev.sh" ;;
+            fonts) dt_run "$DT_ROOT/modules/dev/install-fonts.sh" ;;
         esac
     done
 }
@@ -305,7 +303,7 @@ sub_backup() {
         [ "$c" = back ] && return 0
         [ "$c" = __quit ] && exit 0
         case "$c" in
-            backup) bash "$DT_ROOT/modules/backup/backup-config.sh" ;;
+            backup) dt_run "$DT_ROOT/modules/backup/backup-config.sh" ;;
         esac
     done
 }
@@ -319,6 +317,7 @@ sub_placeholder() { # title
     local count
     count=$(find "$DT_ROOT/modules/$dir" -maxdepth 1 -name '*.sh' 2>/dev/null | wc -l) || true
     dt_info "$title\n\n该分类目前有 ${count} 个脚本。\n把新脚本放进 modules/$dir/ 后，这里会自动出现（后续可扩展自动扫描）。"
+    if [ "$GUI" = none ]; then dt_pause; fi
 }
 
 # ---------------------------------------------------------------------------
@@ -416,7 +415,8 @@ main() {
             dev) sub_dev ;;
             backup) sub_backup ;;
             about)
-                dt_info "desktop-toolkit\n\n仓库目录：$DT_ROOT\n\n用法：\n1) git clone 本仓库\n2) cd desktop-toolkit && ./main.sh\n3) 菜单选择对应分类，选中即开始\n\n脚本按分类放在 modules/ 下，公共库在 lib/，资源在 assets/。" ;;
+                dt_info "desktop-toolkit\n\n仓库目录：$DT_ROOT\n\n用法：\n1) git clone 本仓库\n2) cd desktop-toolkit && ./main.sh\n3) 菜单选择对应分类，选中即开始\n\n脚本按分类放在 modules/ 下，公共库在 lib/，资源在 assets/。"
+                if [ "$GUI" = none ]; then dt_pause; fi ;;
         esac
     done
 }

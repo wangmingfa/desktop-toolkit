@@ -45,17 +45,19 @@ main() {
                     installfluent) v=fluent ;;
                 esac
                 if dt_confirm "安装 $(gn_version_label "$v") 风格到 GNOME？（需要网络 + git，安装过程几分钟）"; then
-                    bash "$GN_DIR/install.sh" "$v"
-                    dt_info "$(gn_version_label "$v") 安装流程结束。\n若 Shell 未变，启用 user-themes 扩展后注销重登。"
+                    dt_run_note "$(gn_version_label "$v") 安装流程结束。若 Shell 未变，启用 user-themes 扩展后注销重登。" \
+                        "$GN_DIR/install.sh" "$v"
                 fi ;;
             status)
-                dt_info "$(gn_current)" ;;
-            dark)  gn_switch_color_scheme dark;  dt_info "已切换到深色模式" ;;
-            light) gn_switch_color_scheme light; dt_info "已切换到浅色模式" ;;
+                dt_info "$(gn_current)"
+                if [ "$GUI" = none ]; then dt_pause; fi ;;
+            dark)  gn_switch_color_scheme dark;  dt_info "已切换到深色模式";  if [ "$GUI" = none ]; then dt_pause; fi ;;
+            light) gn_switch_color_scheme light; dt_info "已切换到浅色模式"; if [ "$GUI" = none ]; then dt_pause; fi ;;
             ext)
                 if dt_confirm "安装并启用 user-themes / dash-to-dock / blur-my-shell？"; then
                     gn_install_extensions "${LAST_VER:-macos26}"
                     dt_info "扩展安装完成"
+                    if [ "$GUI" = none ]; then dt_pause; fi
                 fi ;;
             buttons)
                 local bl choice
@@ -69,6 +71,7 @@ main() {
                 [ -z "$choice" ] || [ "$choice" = back ] && continue
                 gn_set_button_layout "$choice"
                 dt_info "窗口按钮已设为$([ "$choice" = left ] && echo '左侧 (macOS 红黄绿)' || echo '右侧 (GNOME 默认)')。\n已打开的窗口需重开或注销重登后生效。"
+                if [ "$GUI" = none ]; then dt_pause; fi
                 ;;
         esac
     done

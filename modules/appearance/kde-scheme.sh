@@ -21,6 +21,9 @@ kde_show_list() {
             --width=760 --height=640 2>/dev/null || true
     elif [ "$GUI" = kdialog ]; then
         kdialog --title "当前配置" --textbox /tmp/dt-config-list.txt 760 640 2>/dev/null || true
+    else
+        cat /tmp/dt-config-list.txt
+        dt_pause
     fi
 }
 
@@ -44,18 +47,18 @@ main() {
         case "$c" in
             install26)
                 if dt_confirm "安装 macOS 26 (Tahoe Liquid KDE)？需要 sudo，跳过 SDDM/Plymouth。"; then
-                    bash "$APPEARANCE/install-theme.sh"
-                    dt_info "macOS 26 安装流程已结束。"
+                    dt_run_note "macOS 26 安装流程已结束。去 系统设置->外观 选择 MacTahoe 应用。" \
+                        "$APPEARANCE/install-theme.sh"
                 fi ;;
             install15)
                 if dt_confirm "安装 macOS 15 经典 (WhiteSur-kde)？需要网络 + git。"; then
-                    bash "$APPEARANCE/install-kde-sequoia.sh"
-                    dt_info "WhiteSur 安装流程已结束。去 系统设置->外观 选择 WhiteSur 应用。"
+                    dt_run_note "WhiteSur 安装流程已结束。去 系统设置->外观 选择 WhiteSur 应用。" \
+                        "$APPEARANCE/install-kde-sequoia.sh"
                 fi ;;
             installfluent)
                 if dt_confirm "安装 Windows 11 (Fluent-kde)？需要网络 + git。"; then
-                    bash "$APPEARANCE/install-kde-fluent.sh"
-                    dt_info "Fluent 安装流程已结束。去 系统设置->外观 选择 Fluent 应用。"
+                    dt_run_note "Fluent 安装流程已结束。去 系统设置->外观 选择 Fluent 应用。" \
+                        "$APPEARANCE/install-kde-fluent.sh"
                 fi ;;
             config)
                 [ -f "$APPEARANCE/config-center.sh" ] && bash "$APPEARANCE/config-center.sh" \
@@ -63,14 +66,13 @@ main() {
             mode-perf|mode-full)
                 local mode=$([ "$c" = mode-perf ] && echo perf || echo full)
                 if dt_confirm "切换到 $([ "$mode" = perf ] && echo 性能模式 || echo 完整模式)？"; then
-                    bash "$APPEARANCE/toggle-glass.sh" "$mode"
-                    dt_info "已切换。KWin 配置通常重新登录一次后完全生效。"
+                    dt_run_note "已切换。KWin 配置通常重新登录一次后完全生效。" \
+                        "$APPEARANCE/toggle-glass.sh" "$mode"
                 fi ;;
             window-gui)
                 bash "$APPEARANCE/adjust-window.sh" gui ;;
             logo)
-                bash "$APPEARANCE/install-logo.sh"
-                dt_info "白色 CachyOS Logo 已安装并应用。" ;;
+                dt_run_note "白色 CachyOS Logo 已安装并应用。" "$APPEARANCE/install-logo.sh" ;;
             list) kde_show_list ;;
         esac
     done

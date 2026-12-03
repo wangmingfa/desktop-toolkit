@@ -221,6 +221,49 @@ dt_menu() { # title text "key|label|desc[|gui]" ...
     fi
 }
 
+# ---------------------------------------------------------------------------
+# 执行完一个功能后停顿，给用户时间看输出，再回到菜单。
+#   dt_run <脚本> [参数...]  —— 调用模块；打印成功/失败状态；等回车后返回
+#   dt_pause [提示文本]      —— 只停顿（用于"查看配置"等只读操作）
+# 只有 stdin 是终端时才等待，管道/CI/非交互环境不会卡住。
+# 注意：dt_run 始终返回 0（失败只提示、不让 main.sh 的 set -e 退出），
+#       调用方不需要再写 `|| true`。
+# ---------------------------------------------------------------------------
+dt_pause() { # [提示文本]
+    [ -t 0 ] || return 0
+    printf '\n%s' "${1:-按回车返回菜单…}" >&2
+    read -r _ || true
+    printf '\n' >&2
+}
+
+# 内部实现: <附加提示> <脚本> [参数...]
+_dt_run_impl() {
+    local note="$1"; shift
+    local rc=0 g="" y="" n=""
+    if [ -t 2 ]; then
+        g=$'\033[0;32m'; y=$'\033[0;33m'; n=$'\033[0m'
+    fi
+    bash "$@" || rc=$?
+    if [ "$rc" -eq 0 ]; then
+        printf '\n%s✅ 执行完成（退出码 0）%s\n' "$g" "$n" >&2
+    else
+        printf '\n%s⚠ 流程结束，退出码 %s（可能失败或被取消，请查看上面的输出）%s\n' \
+            "$y" "$rc" "$n" >&2
+    fi
+    [ -n "$note" ] && printf '%s\n' "$note" >&2
+    dt_pause
+    return 0
+}
+
+dt_run() { # <脚本> [参数...]
+    _dt_run_impl "" "$@"
+}
+
+dt_run_note() { # <附加提示> <脚本> [参数...]
+    local note="$1"; shift
+    _dt_run_impl "$note" "$@"
+}
+
 dt_ask_num() { # title text value min max step
     if [ "$GUI" = zenity ]; then
         zenity --scale --title="$1" --text="$2" --value="$3" \

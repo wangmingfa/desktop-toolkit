@@ -77,18 +77,20 @@ ob_done() {
 # 执行：ob_run <id> —— 调对应模块（CLI 或打开菜单）
 ob_run() {
     case "$1" in
-        update)  bash "$DT_ROOT/modules/system/update.sh" upgrade ;;
-        proxy)   bash "$DT_ROOT/modules/network/proxy-setup.sh" on ;;
-        git)     bash "$DT_ROOT/modules/dev/setup-dev.sh" git ;;
-        tools)   bash "$DT_ROOT/modules/dev/setup-dev.sh" tools ;;
-        apps)    bash "$DT_ROOT/modules/apps/app-installer.sh" ;;
-        de)      bash "$DT_ROOT/modules/wm/de-installer.sh" ;;
-        fcitx)   bash "$DT_ROOT/modules/appearance/fcitx5-style.sh" ;;
-        font)    bash "$DT_ROOT/modules/appearance/font-manager.sh" nerd ;;
-        monitor) bash "$DT_ROOT/modules/system/monitor.sh" install btop; bash "$DT_ROOT/modules/system/sysinfo.sh" install ;;
-        power)   bash "$DT_ROOT/modules/system/power-profiles.sh" install; bash "$DT_ROOT/modules/system/tuned-mgr.sh" install ;;
-        backup)  bash "$DT_ROOT/modules/backup/backup-config.sh" ;;
-        cleanup) bash "$DT_ROOT/modules/system/cleanup.sh" ;;
+        update)  dt_run "$DT_ROOT/modules/system/update.sh" upgrade ;;
+        proxy)   dt_run "$DT_ROOT/modules/network/proxy-setup.sh" on ;;
+        git)     dt_run "$DT_ROOT/modules/dev/setup-dev.sh" git ;;
+        tools)   dt_run "$DT_ROOT/modules/dev/setup-dev.sh" tools ;;
+        apps)    dt_run "$DT_ROOT/modules/apps/app-installer.sh" ;;
+        de)      dt_run "$DT_ROOT/modules/wm/de-installer.sh" ;;
+        fcitx)   dt_run "$DT_ROOT/modules/appearance/fcitx5-style.sh" ;;
+        font)    dt_run "$DT_ROOT/modules/appearance/font-manager.sh" nerd ;;
+        monitor) dt_run "$DT_ROOT/modules/system/monitor.sh" install btop
+                 dt_run "$DT_ROOT/modules/system/sysinfo.sh" install ;;
+        power)   dt_run "$DT_ROOT/modules/system/power-profiles.sh" install
+                 dt_run "$DT_ROOT/modules/system/tuned-mgr.sh" install ;;
+        backup)  dt_run "$DT_ROOT/modules/backup/backup-config.sh" ;;
+        cleanup) dt_run "$DT_ROOT/modules/system/cleanup.sh" ;;
         *) ob_err "未知项: $1"; return 1 ;;
     esac
 }
@@ -127,6 +129,7 @@ ob_menu() {
                     fi
                 done < <(ob_catalog)
                 dt_info "全部执行结束。请确认各项状态（重开本清单看 ✓）。"
+                if [ "$GUI" = none ]; then dt_pause; fi
                 ;;
             *) ob_run "$c" ;;
         esac
