@@ -132,12 +132,12 @@ ch_menu() {
             "status|状态|工具/store/条数/include" \
             "back|← 返回|") || return 0
         case "$c" in
-            install) ch_install ;;
-            store-on) ch_store_on ;;
-            view) ch_view ;;
-            wipe) ch_wipe ;;
-            store-off) ch_store_off ;;
-            status) ch_status ;;
+            install) ch_install; dt_menu_pause ;;
+            store-on) ch_store_on; dt_menu_pause ;;
+            view) ch_view; dt_menu_pause ;;
+            wipe) ch_wipe; dt_menu_pause ;;
+            store-off) ch_store_off; dt_menu_pause ;;
+            status) ch_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

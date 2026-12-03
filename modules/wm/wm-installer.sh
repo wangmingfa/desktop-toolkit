@@ -289,10 +289,10 @@ wm_menu() {
             "matrix|查看支持矩阵|各 WM/DE 在当前发行版的包名与状态" \
             "back|← 返回|") || return 0
         case "$c" in
-            de) wm_pick de ;;
-            wm) wm_pick wm ;;
-            float) wm_pick float ;;
-            matrix) wm_show_matrix ;;
+            de) wm_pick de; dt_menu_pause ;;
+            wm) wm_pick wm; dt_menu_pause ;;
+            float) wm_pick float; dt_menu_pause ;;
+            matrix) wm_show_matrix; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

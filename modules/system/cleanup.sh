@@ -111,11 +111,11 @@ cl_menu() {
             "all|全部清理|依次确认 2.3.4." \
             "back|← 返回|") || return 0
         case "$c" in
-            show) cl_show ;;
-            dnf) cl_dnf_clean ;;
-            journal) cl_journal_clean ;;
-            kernels) cl_kernels_clean ;;
-            all) cl_dnf_clean; cl_journal_clean; cl_kernels_clean ;;
+            show) cl_show; dt_menu_pause ;;
+            dnf) cl_dnf_clean; dt_menu_pause ;;
+            journal) cl_journal_clean; dt_menu_pause ;;
+            kernels) cl_kernels_clean; dt_menu_pause ;;
+            all) cl_dnf_clean; cl_journal_clean; cl_kernels_clean; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

@@ -82,8 +82,8 @@ fm_menu() {
             "nerd|安装 Nerd Font|下载到 ~/.local/share/fonts(镜像)" \
             "back|← 返回|") || return 0
         case "$c" in
-            list) fm_list ;;
-            nerd) fm_nerd ;;
+            list) fm_list; dt_menu_pause ;;
+            nerd) fm_nerd; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

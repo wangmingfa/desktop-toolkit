@@ -234,10 +234,10 @@ de_menu() {
             "help-kde|KDE 依赖说明|列出全部依赖作用（必须/可选）" \
             "back|← 返回|") || return 0
         case "$c" in
-            gnome) de_menu_select gnome ;;
-            kde) de_menu_select kde ;;
-            help-gnome) de_help gnome ;;
-            help-kde) de_help kde ;;
+            gnome) de_menu_select gnome; dt_menu_pause ;;
+            kde) de_menu_select kde; dt_menu_pause ;;
+            help-gnome) de_help gnome; dt_menu_pause ;;
+            help-kde) de_help kde; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

@@ -187,10 +187,10 @@ app_menu() {
             "matrix|支持矩阵|各应用在当前发行版的包名与状态" \
             "back|← 返回|") || return 0
         case "$c" in
-            browser) app_pick browser ;;
-            office) app_pick office ;;
-            container) app_pick container ;;
-            matrix) app_matrix ;;
+            browser) app_pick browser; dt_menu_pause ;;
+            office) app_pick office; dt_menu_pause ;;
+            container) app_pick container; dt_menu_pause ;;
+            matrix) app_matrix; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

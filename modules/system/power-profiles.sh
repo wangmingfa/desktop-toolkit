@@ -92,11 +92,11 @@ pp_menu() {
             "status|查看状态|当前模式 + 可用模式" \
             "back|← 返回|") || return 0
         case "$c" in
-            perf) pp_set performance ;;
-            balanced) pp_set balanced ;;
-            saver) pp_set power-saver ;;
-            install) pp_install ;;
-            status) pp_status ;;
+            perf) pp_set performance; dt_menu_pause ;;
+            balanced) pp_set balanced; dt_menu_pause ;;
+            saver) pp_set power-saver; dt_menu_pause ;;
+            install) pp_install; dt_menu_pause ;;
+            status) pp_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

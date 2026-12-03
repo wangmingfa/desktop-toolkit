@@ -91,10 +91,10 @@ bt_menu() {
             "scan|扫描附近设备|12 秒（需蓝牙开启）" \
             "back|← 返回|") || return 0
         case "$c" in
-            status) bt_status ;;
-            on) bt_on ;;
-            off) bt_off ;;
-            scan) bt_scan ;;
+            status) bt_status; dt_menu_pause ;;
+            on) bt_on; dt_menu_pause ;;
+            off) bt_off; dt_menu_pause ;;
+            scan) bt_scan; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

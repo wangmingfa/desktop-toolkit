@@ -105,13 +105,13 @@ nm_menu() {
             "down|断开|输入连接名 down" \
             "back|← 返回|") || return 0
         case "$c" in
-            status) nm_status ;;
-            list) nm_list ;;
-            scan) nm_scan ;;
-            wifi-on) nm_wifi on ;;
-            wifi-off) nm_wifi off ;;
-            up) nm_up ;;
-            down) nm_down ;;
+            status) nm_status; dt_menu_pause ;;
+            list) nm_list; dt_menu_pause ;;
+            scan) nm_scan; dt_menu_pause ;;
+            wifi-on) nm_wifi on; dt_menu_pause ;;
+            wifi-off) nm_wifi off; dt_menu_pause ;;
+            up) nm_up; dt_menu_pause ;;
+            down) nm_down; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

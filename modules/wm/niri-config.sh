@@ -1128,8 +1128,8 @@ main_menu() {
             output) menu_output ;;
             system) menu_system ;;
             winrule) menu_window_rule ;;
-            view) show_current ;;
-            reset) reset_all ;;
+            view) show_current; dt_menu_pause ;;
+            reset) reset_all; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

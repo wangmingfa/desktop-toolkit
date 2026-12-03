@@ -89,10 +89,10 @@ sv_menu() {
             "status|状态|输入服务名看状态" \
             "back|← 返回|") || return 0
         case "$c" in
-            list) sv_list ;;
-            op) sv_op ;;
-            failed) sv_failed ;;
-            status) sv_status ;;
+            list) sv_list; dt_menu_pause ;;
+            op) sv_op; dt_menu_pause ;;
+            failed) sv_failed; dt_menu_pause ;;
+            status) sv_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

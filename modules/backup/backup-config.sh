@@ -206,11 +206,11 @@ bk_menu_timer() {
             "status|状态|timer 启用情况" \
             "back|← 返回|") || return 0
         case "$c" in
-            hourly) bk_timer_setup hourly ;;
-            daily) bk_timer_setup daily ;;
-            weekly) bk_timer_setup weekly ;;
-            off) bk_timer_disable ;;
-            status) bk_timer_status ;;
+            hourly) bk_timer_setup hourly; dt_menu_pause ;;
+            daily) bk_timer_setup daily; dt_menu_pause ;;
+            weekly) bk_timer_setup weekly; dt_menu_pause ;;
+            off) bk_timer_disable; dt_menu_pause ;;
+            status) bk_timer_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac
@@ -230,10 +230,10 @@ bk_menu() {
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
-            backup) bk_create ;;
-            list) bk_list ;;
-            restore) bk_restore "" ;;
-            prune) bk_prune ;;
+            backup) bk_create; dt_menu_pause ;;
+            list) bk_list; dt_menu_pause ;;
+            restore) bk_restore ""; dt_menu_pause ;;
+            prune) bk_prune; dt_menu_pause ;;
             timer) bk_menu_timer ;;
         esac
         echo

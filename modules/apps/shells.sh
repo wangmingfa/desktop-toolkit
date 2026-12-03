@@ -561,10 +561,10 @@ sh_menu() {
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
-            install) sh_menu_select ;;
+            install) sh_menu_select; dt_menu_pause ;;
             switch) sh_menu_switch ;;
-            default) sh_menu_default ;;
-            list) sh_list ;;
+            default) sh_menu_default; dt_menu_pause ;;
+            list) sh_list; dt_menu_pause ;;
         esac
     done
 }

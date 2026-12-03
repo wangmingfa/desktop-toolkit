@@ -95,11 +95,11 @@ si_menu() {
             "status|状态|已装/未装" \
             "back|← 返回|") || return 0
         case "$c" in
-            sys) si_sysinfo ;;
-            disks) si_disks ;;
-            dir) si_dirscan ;;
-            install) si_install ;;
-            status) si_status ;;
+            sys) si_sysinfo; dt_menu_pause ;;
+            disks) si_disks; dt_menu_pause ;;
+            dir) si_dirscan; dt_menu_pause ;;
+            install) si_install; dt_menu_pause ;;
+            status) si_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

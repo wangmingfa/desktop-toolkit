@@ -98,11 +98,11 @@ fc5_menu() {
             "reload|重载 fcitx5|让主题生效" \
             "back|← 返回|") || return 0
         case "$c" in
-            set) menu_set ;;
-            dl) menu_dl ;;
-            font) menu_font ;;
-            status) fc5_status ;;
-            reload) fc5_reload ;;
+            set) menu_set;    dt_menu_pause ;;
+            dl) menu_dl;      dt_menu_pause ;;
+            font) menu_font;  dt_menu_pause ;;
+            status) fc5_status; dt_menu_pause ;;
+            reload) fc5_reload; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

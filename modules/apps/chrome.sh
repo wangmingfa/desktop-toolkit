@@ -169,8 +169,8 @@ ch_menu() {
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
-            install) ch_install ;;
-            uninstall) ch_uninstall ;;
+            install) ch_install; dt_menu_pause ;;
+            uninstall) ch_uninstall; dt_menu_pause ;;
         esac
     done
 }

@@ -77,9 +77,9 @@ au_menu() {
             "disable|停用服务|输入服务名 disable --now" \
             "back|← 返回|") || return 0
         case "$c" in
-            list) au_list ;;
-            enable) au_enable ;;
-            disable) au_disable ;;
+            list) au_list; dt_menu_pause ;;
+            enable) au_enable; dt_menu_pause ;;
+            disable) au_disable; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

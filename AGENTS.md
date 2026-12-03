@@ -76,6 +76,11 @@ desktop-toolkit/
      用户看不到刚才的输出；需要补充提示时用 `dt_run_note "<提示>" <脚本> [参数...]`。
      只读展示（如"查看当前配置"）用 `dt_pause`。`dt_run` 始终返回 0（失败只提示、不让父菜单
      `set -e` 退出），调用方不需要再写 `|| true`。
+     **模块内部 `while true` 菜单循环**：每个"流程型"动作执行完后必须 `dt_menu_pause`
+     （ui.sh 封装 `if [ "$GUI" = none ]; then dt_pause; fi`，TUI 下等回车、GUI 弹窗/非交互自动跳过），
+     否则动作输出被菜单重绘盖掉、用户看不到结果。`back`/`__quit` 分支与复选框 `*)` 切换分支**不要**加；
+     嵌套 `while true` 子菜单（返回时用户已按过 back）也不要加。纯设置型工具（niri-config/config-center）
+     单值设置项结果已内联显示在菜单"当前:"标签里，可不逐个加；只加真正流程（view/list/reset/mode/apply-all）。
 4. **注册入口**：在 `main.sh` 对应分类菜单加一个选项；需要自动扫描的放对应目录。
 5. **调用一律 `bash xxx.sh`，可执行位仅建议**（`.desktop` 启动器写 `Exec=/bin/bash <脚本>`）。
    仓库内任何地方都不直接执行 `./xxx.sh`（否则可执行位丢了的机器/CI 上会挂）；

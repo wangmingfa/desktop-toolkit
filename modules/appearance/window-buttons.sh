@@ -122,11 +122,11 @@ menu() {
             "status|查看当前|打印当前值" \
             "back|← 返回|") || return 0
         case "$c" in
-            macos) apply_macos ;;
-            win) apply_win ;;
-            gnome) apply_layout "$LAYOUT_GENOME" "GNOME 默认" ;;
-            custom) apply_custom ;;
-            status) echo "当前 button-layout: $(get_layout)" ;;
+            macos) apply_macos; dt_menu_pause ;;
+            win) apply_win; dt_menu_pause ;;
+            gnome) apply_layout "$LAYOUT_GENOME" "GNOME 默认"; dt_menu_pause ;;
+            custom) apply_custom; dt_menu_pause ;;
+            status) echo "当前 button-layout: $(get_layout)"; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

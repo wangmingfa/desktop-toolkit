@@ -104,11 +104,11 @@ menu() {
             "status|查看状态|上次主题 + 可同步应用" \
             "back|← 返回|") || return 0
         case "$c" in
-            hex) apply_hex dark ;;
-            image) apply_image ;;
-            light) apply_mode light ;;
-            dark) apply_mode dark ;;
-            status) status ;;
+            hex) apply_hex dark; dt_menu_pause ;;
+            image) apply_image; dt_menu_pause ;;
+            light) apply_mode light; dt_menu_pause ;;
+            dark) apply_mode dark; dt_menu_pause ;;
+            status) status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

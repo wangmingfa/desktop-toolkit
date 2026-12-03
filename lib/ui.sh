@@ -236,6 +236,13 @@ dt_pause() { # [提示文本]
     printf '\n' >&2
 }
 
+# 菜单循环里"流程型"动作执行完后调用：停顿一下让用户看结果再回菜单。
+# 只在 TUI(GUI=none)下等回车；GUI 弹窗/非交互环境自动跳过。
+dt_menu_pause() {
+    [ "$GUI" = none ] || return 0
+    dt_pause
+}
+
 # 内部实现: <附加提示> <脚本> [参数...]
 _dt_run_impl() {
     local note="$1"; shift

@@ -121,11 +121,11 @@ fs_menu() {
             "status|状态|已装/未装" \
             "back|← 返回|") || return 0
         case "$c" in
-            find) fs_find ;;
-            content) fs_content ;;
-            big) fs_big ;;
-            install) fs_install ;;
-            status) fs_status ;;
+            find) fs_find; dt_menu_pause ;;
+            content) fs_content; dt_menu_pause ;;
+            big) fs_big; dt_menu_pause ;;
+            install) fs_install; dt_menu_pause ;;
+            status) fs_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

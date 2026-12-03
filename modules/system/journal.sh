@@ -67,12 +67,12 @@ jn_menu() {
             "clean|清理旧日志|保留最近 N 天（需 sudo）" \
             "back|← 返回|") || return 0
         case "$c" in
-            err) jn_err_log ;;
-            boot) jn_boot ;;
-            svc) jn_svc ;;
-            kernel) jn_kernel ;;
-            blame) jn_blame ;;
-            clean) jn_clean ;;
+            err) jn_err_log; dt_menu_pause ;;
+            boot) jn_boot; dt_menu_pause ;;
+            svc) jn_svc; dt_menu_pause ;;
+            kernel) jn_kernel; dt_menu_pause ;;
+            blame) jn_blame; dt_menu_pause ;;
+            clean) jn_clean; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

@@ -477,8 +477,8 @@ custom_menu() {
         ) || return 0
         [ "$c" = __quit ] && exit 0
         case "$c" in
-            add) custom_add ;;
-            del) custom_del ;;
+            add) custom_add; dt_menu_pause ;;
+            del) custom_del; dt_menu_pause ;;
             back) return 0 ;;
         esac
     done
@@ -767,15 +767,16 @@ main_menu() {
             "back|← 返回|" \
         ) || return 0
         case "$c" in
-            browse) browse_menu ;;
+            browse) browse_menu; dt_menu_pause ;;
             presets) preset_menu ;;
             custom) custom_menu ;;
-            export) export_html ;;
-            status) status_all ;;
+            export) export_html; dt_menu_pause ;;
+            status) status_all; dt_menu_pause ;;
             uninstall)
                 if dt_confirm "确定卸载 niri 快捷键配置？\n会移除 include 与 dt-keybinds.kdl，并恢复被注释的行。"; then
                     uninstall
-                fi ;;
+                fi
+                dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

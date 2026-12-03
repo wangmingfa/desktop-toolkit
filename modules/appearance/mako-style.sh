@@ -117,10 +117,10 @@ menu() {
             "status|状态|mako 服务/配置/预设" \
             "back|← 返回|") || return 0
         case "$c" in
-            translucent) apply_preset translucent ;;
-            compact) apply_preset compact ;;
-            default) apply_preset default ;;
-            status) mako_status ;;
+            translucent) apply_preset translucent; dt_menu_pause ;;
+            compact) apply_preset compact; dt_menu_pause ;;
+            default) apply_preset default; dt_menu_pause ;;
+            status) mako_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

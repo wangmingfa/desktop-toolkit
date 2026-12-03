@@ -98,10 +98,10 @@ rd_menu() {
             "off|关闭远程|停服务 + 移除防火墙端口" \
             "back|← 返回|") || return 0
         case "$c" in
-            xrdp) rd_xrdp ;;
-            vnc) rd_vnc ;;
-            status) rd_status ;;
-            off) rd_off ;;
+            xrdp) rd_xrdp; dt_menu_pause ;;
+            vnc) rd_vnc; dt_menu_pause ;;
+            status) rd_status; dt_menu_pause ;;
+            off) rd_off; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

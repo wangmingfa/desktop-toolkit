@@ -278,17 +278,18 @@ menu() {
             "uninstall|卸载|清壁纸 + 锁屏样式恢复默认" \
             "back|← 返回|") || return 0
         case "$c" in
-            set) set_wallpaper ;;
+            set) set_wallpaper; dt_menu_pause ;;
             lock)
                 local s
                 s=$(dt_menu "锁屏样式" "swaylock 预设:" "simple|极简|纯色+圆角时钟" "frost|磨砂玻璃|模糊截图+透明" "default|恢复默认|移除本工具配置") || continue
                 [ "$s" = __quit ] && exit 0
-                lock_preset "$s" ;;
+                lock_preset "$s"
+                dt_menu_pause ;;
             rotate) menu_rotate ;;
-            download) dl_wallpaper ;;
-            status) status ;;
-            clear) clear_wallpaper ;;
-            uninstall) clear_wallpaper; lock_preset default ;;
+            download) dl_wallpaper; dt_menu_pause ;;
+            status) status; dt_menu_pause ;;
+            clear) clear_wallpaper; dt_menu_pause ;;
+            uninstall) clear_wallpaper; lock_preset default; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

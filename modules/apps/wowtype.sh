@@ -366,10 +366,10 @@ wt_menu() {
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
-            install) wt_install ;;
-            status) wt_status ;;
-            doctor) wt_doctor ;;
-            remove) wt_remove ;;
+            install) wt_install; dt_menu_pause ;;
+            status) wt_status; dt_menu_pause ;;
+            doctor) wt_doctor; dt_menu_pause ;;
+            remove) wt_remove; dt_menu_pause ;;
         esac
         echo
     done

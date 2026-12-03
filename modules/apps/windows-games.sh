@@ -200,9 +200,9 @@ wg_menu() {
             "status|状态|wine/lutris/steam 版本" \
             "back|← 返回|") || return 0
         case "$c" in
-            install) wg_install ;;
-            usage) wg_usage ;;
-            status) wg_status ;;
+            install) wg_install; dt_menu_pause ;;
+            usage) wg_usage; dt_menu_pause ;;
+            status) wg_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

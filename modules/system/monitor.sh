@@ -58,11 +58,11 @@ mo_menu() {
             "status|状态|已装/未装" \
             "back|← 返回|") || return 0
         case "$c" in
-            btop) mo_install btop ;;
-            htop) mo_install htop ;;
-            nvtop) mo_install nvtop ;;
-            all) mo_install btop; mo_install htop; mo_install nvtop ;;
-            status) mo_status ;;
+            btop) mo_install btop; dt_menu_pause ;;
+            htop) mo_install htop; dt_menu_pause ;;
+            nvtop) mo_install nvtop; dt_menu_pause ;;
+            all) mo_install btop; mo_install htop; mo_install nvtop; dt_menu_pause ;;
+            status) mo_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

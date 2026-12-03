@@ -107,10 +107,10 @@ menu() {
             "status|状态|进程/参数/include" \
             "back|← 返回|") || return 0
         case "$c" in
-            on) do_on ;;
-            off) do_off ;;
-            cfg) menu_cfg ;;
-            status) sun_status ;;
+            on) do_on; dt_menu_pause ;;
+            off) do_off; dt_menu_pause ;;
+            cfg) menu_cfg; dt_menu_pause ;;
+            status) sun_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

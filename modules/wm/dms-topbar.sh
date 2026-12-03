@@ -247,7 +247,7 @@ dt_menu() {
             "reset|恢复默认顶栏|删除 barConfigs 还原默认" \
             "back|← 返回|") || return 0
         case "$c" in
-            status) dt_status ;;
+            status) dt_status; dt_menu_pause ;;
             monitor) dt_menu_monitor ;;
             add)
                 local wid sec
@@ -255,14 +255,17 @@ dt_menu() {
                 [ -n "$wid" ] || continue
                 sec=$(dt_menu "位置" "添加到哪个位置：" "left|左侧|" "center|中间|" "right|右侧(推荐)|") || continue
                 [ "$sec" = __quit ] && exit 0
-                dt_add "$wid" "$sec" ;;
+                dt_add "$wid" "$sec"
+                dt_menu_pause ;;
             remove)
                 local wid
                 wid=$(dt_ask_text "移除组件" "组件 id（当前顶栏的）" "") || continue
                 [ -n "$wid" ] || continue
-                dt_remove "$wid" ;;
+                dt_remove "$wid"
+                dt_menu_pause ;;
             reset)
-                if dt_confirm "恢复默认顶栏？（会移除你添加的所有组件）"; then dt_reset; fi ;;
+                if dt_confirm "恢复默认顶栏？（会移除你添加的所有组件）"; then dt_reset; fi
+                dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

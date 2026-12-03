@@ -52,9 +52,9 @@ sp_menu() {
             "status|状态|已装/未装" \
             "back|← 返回|") || return 0
         case "$c" in
-            run) sp_run ;;
-            install) sp_install ;;
-            status) sp_status ;;
+            run) sp_run; dt_menu_pause ;;
+            install) sp_install; dt_menu_pause ;;
+            status) sp_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

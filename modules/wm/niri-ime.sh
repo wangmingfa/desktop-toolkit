@@ -332,11 +332,11 @@ ime_menu() {
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
-            setup) ime_setup || true ;;
-            ibus) IME_IM=ibus; ime_setup || true ;;
-            fcitx) IME_IM=fcitx5; ime_setup || true ;;
-            status) ime_status ;;
-            remove) ime_remove || true ;;
+            setup) ime_setup || true; dt_menu_pause ;;
+            ibus) IME_IM=ibus; ime_setup || true; dt_menu_pause ;;
+            fcitx) IME_IM=fcitx5; ime_setup || true; dt_menu_pause ;;
+            status) ime_status; dt_menu_pause ;;
+            remove) ime_remove || true; dt_menu_pause ;;
         esac
     done
 }

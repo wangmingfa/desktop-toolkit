@@ -112,12 +112,12 @@ fp_menu() {
             "clean|清理|移除未使用的运行时" \
             "back|← 返回|") || return 0
         case "$c" in
-            init) fp_init ;;
-            list) fp_list ;;
-            search) fp_search_install ;;
-            uninstall) fp_uninstall ;;
-            update) fp_update ;;
-            clean) fp_clean ;;
+            init) fp_init; dt_menu_pause ;;
+            list) fp_list; dt_menu_pause ;;
+            search) fp_search_install; dt_menu_pause ;;
+            uninstall) fp_uninstall; dt_menu_pause ;;
+            update) fp_update; dt_menu_pause ;;
+            clean) fp_clean; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

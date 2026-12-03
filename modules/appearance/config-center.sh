@@ -56,6 +56,15 @@ fi
 source "$SCRIPT_DIR/../../lib/common.sh"
 GUI="$(dt_detect_gui)"
 
+# TUI(GUI=none)下流程动作结束后等回车；GUI 弹窗/非交互环境自动跳过。
+dt_menu_pause() {
+    [ "$GUI" = none ] || return 0
+    [ -t 0 ] || return 0
+    printf '\n按回车返回菜单…' >&2
+    read -r _ || true
+    printf '\n' >&2
+}
+
 menu() { # title text "key|label|desc" ...
     local title="$1" text="$2"; shift 2
     if [ "$GUI" = zenity ]; then
@@ -632,9 +641,13 @@ main() {
                     bash "$ADJUST" list | zenity --text-info --title="当前配置" --width=760 --height=640 2>/dev/null || true
                 elif [ "$GUI" = kdialog ]; then
                     bash "$ADJUST" list | kdialog --title "当前配置" --textbox - 760 640 2>/dev/null || true
+                else
+                    bash "$ADJUST" list
+                    dt_menu_pause
                 fi ;;
             reset)
-                confirm "恢复圆角与透明度为默认值？" && { bash "$ADJUST" reset; info "已恢复默认"; } ;;
+                confirm "恢复圆角与透明度为默认值？" && { bash "$ADJUST" reset; info "已恢复默认"; }
+                dt_menu_pause ;;
             mode)
                 local cur new
                 cur=$(kw_get 'Plugins' 'liquidglassEnabled')
@@ -644,7 +657,8 @@ main() {
                     info "已切换到 $new。KWin 配置需重新登录才完全生效。"
                 elif [ ! -f "$TOGGLE" ]; then
                     err "找不到 $TOGGLE"
-                fi ;;
+                fi
+                dt_menu_pause ;;
         esac
     done
 }

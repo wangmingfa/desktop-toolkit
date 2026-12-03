@@ -73,9 +73,9 @@ up_menu() {
             "status|状态|可用更新数 / 包管理器" \
             "back|← 返回|") || return 0
         case "$c" in
-            check) up_check ;;
-            upgrade) up_upgrade ;;
-            status) up_status ;;
+            check) up_check; dt_menu_pause ;;
+            upgrade) up_upgrade; dt_menu_pause ;;
+            status) up_status; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

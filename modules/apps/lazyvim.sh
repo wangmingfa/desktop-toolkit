@@ -548,9 +548,9 @@ lv_menu() {
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
-            doctor) lv_doctor ;;
-            install) lv_install_flow ;;
-            uninstall) lv_uninstall ;;
+            doctor) lv_doctor; dt_menu_pause ;;
+            install) lv_install_flow; dt_menu_pause ;;
+            uninstall) lv_uninstall; dt_menu_pause ;;
         esac
     done
 }

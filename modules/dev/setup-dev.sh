@@ -161,11 +161,11 @@ dev_menu() {
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
-            git) dev_git ;;
-            tools) dev_tools ;;
-            langs) dev_langs ;;
-            docker) dev_docker ;;
-            status) dev_status ;;
+            git) dev_git; dt_menu_pause ;;
+            tools) dev_tools; dt_menu_pause ;;
+            langs) dev_langs; dt_menu_pause ;;
+            docker) dev_docker; dt_menu_pause ;;
+            status) dev_status; dt_menu_pause ;;
         esac
         echo
     done

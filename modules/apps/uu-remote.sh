@@ -395,12 +395,12 @@ uu_menu() {
         case "$c" in
             __quit) exit 0 ;;
             back) return 0 ;;
-            install) uu_install ;;
-            login) uu_login ;;
-            status) uu_status ;;
-            doctor) uu_doctor ;;
-            logs) uu_logs ;;
-            remove) uu_remove ;;
+            install) uu_install; dt_menu_pause ;;
+            login) uu_login; dt_menu_pause ;;
+            status) uu_status; dt_menu_pause ;;
+            doctor) uu_doctor; dt_menu_pause ;;
+            logs) uu_logs; dt_menu_pause ;;
+            remove) uu_remove; dt_menu_pause ;;
         esac
         echo
     done

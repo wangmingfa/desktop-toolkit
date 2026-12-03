@@ -83,11 +83,11 @@ tu_menu() {
             "list|可用方案|tuned-adm list" \
             "back|← 返回|") || return 0
         case "$c" in
-            install) tu_install ;;
-            active) tu_active ;;
-            recommend) tu_recommend ;;
-            set) tu_set ;;
-            list) tu_list ;;
+            install) tu_install; dt_menu_pause ;;
+            active) tu_active; dt_menu_pause ;;
+            recommend) tu_recommend; dt_menu_pause ;;
+            set) tu_set; dt_menu_pause ;;
+            list) tu_list; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

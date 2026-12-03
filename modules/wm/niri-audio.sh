@@ -117,13 +117,13 @@ menu() {
             "uninstall|卸载快捷键|移除 audio.kdl 与 include(保留 pamixer)" \
             "back|← 返回|") || return 0
         case "$c" in
-            install) do_install ;;
-            up) vol_up ;;
-            down) vol_down ;;
-            mute) vol_mute ;;
-            play) play ;;
-            status) status ;;
-            uninstall) do_uninstall ;;
+            install) do_install; dt_menu_pause ;;
+            up) vol_up; dt_menu_pause ;;
+            down) vol_down; dt_menu_pause ;;
+            mute) vol_mute; dt_menu_pause ;;
+            play) play; dt_menu_pause ;;
+            status) status; dt_menu_pause ;;
+            uninstall) do_uninstall; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

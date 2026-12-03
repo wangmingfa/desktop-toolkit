@@ -109,9 +109,9 @@ menu() {
             "uninstall|卸载快捷键|移除 tools.kdl 与 include(保留工具包)" \
             "back|← 返回|") || return 0
         case "$c" in
-            install) install_tools ;;
-            status) status_tools ;;
-            uninstall) uninstall_tools ;;
+            install) install_tools; dt_menu_pause ;;
+            status) status_tools; dt_menu_pause ;;
+            uninstall) uninstall_tools; dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac

@@ -135,15 +135,16 @@ menu() {
             "status|查看已装字体|列出 Nerd/CJK 字体" \
             "back|← 返回|") || return 0
         case "$c" in
-            nerd) install_nerd_all ;;
-            noto) install_noto ;;
-            wqy) install_wqy ;;
-            sarasa) install_sarasa ;;
+            nerd) install_nerd_all; dt_menu_pause ;;
+            noto) install_noto; dt_menu_pause ;;
+            wqy) install_wqy; dt_menu_pause ;;
+            sarasa) install_sarasa; dt_menu_pause ;;
             status)
                 echo "已装 Nerd/JetBrains/Fira 字体: $(fc-list 2>/dev/null | grep -icE 'nerd|jetbrains|firacode' || true) 条"
                 echo "已装 CJK 字体: $(fc-list 2>/dev/null | grep -icE 'cjk|noto sans cjk' || true) 条"
                 echo "已装文泉驿微米黑: $(fc-list 2>/dev/null | grep -ic 'WenQuanYi Micro Hei' || true) 条"
-                echo "已装更纱黑体: $(fc-list 2>/dev/null | grep -ic 'Sarasa Mono SC' || true) 条" ;;
+                echo "已装更纱黑体: $(fc-list 2>/dev/null | grep -ic 'Sarasa Mono SC' || true) 条"
+                dt_menu_pause ;;
             __quit) exit 0 ;;
             back) return 0 ;;
         esac
