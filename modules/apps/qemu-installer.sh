@@ -554,12 +554,13 @@ q_menu() {
             "back|← 返回|") || return 0
         [ "$c" = __quit ] && exit 0
         case "$c" in
-            install) q_install ;;
-            create) q_create ;;
+            # 流程执行完停顿一下（按回车再回菜单），避免输出被菜单重绘盖掉。
+            install) q_install;  if [ "$GUI" = none ]; then dt_pause; fi ;;
+            create) q_create;   if [ "$GUI" = none ]; then dt_pause; fi ;;
             manage) q_manage ;;
-            virtio) q_virtio ;;
-            doctor) q_doctor ;;
-            usage) q_usage ;;
+            virtio) q_virtio;   if [ "$GUI" = none ]; then dt_pause; fi ;;
+            doctor) q_doctor;   if [ "$GUI" = none ]; then dt_pause; fi ;;
+            usage) q_usage;     if [ "$GUI" = none ]; then dt_pause; fi ;;
             back) return 0 ;;
         esac
     done
