@@ -105,12 +105,13 @@ q_backend_state() {
     fi
 }
 
-# 取 default 网络信息（无权限自动 sudo）；空=未定义或后端连不上
+# 取 default 网络信息（无权限自动 sudo）；空=未定义或后端连不上。
+# 强制 LC_ALL=C：中文 locale 下 virsh 会本地化输出(名称:/活动:)，英文解析会失效。
 q_net_info() {
     local out
-    out=$(virsh net-info default 2>/dev/null || true)
+    out=$(LC_ALL=C virsh net-info default 2>/dev/null || true)
     if [ -z "$out" ]; then
-        out=$(sudo virsh net-info default 2>/dev/null || true)
+        out=$(sudo env LC_ALL=C virsh net-info default 2>/dev/null || true)
     fi
     printf '%s\n' "$out"
 }
@@ -365,13 +366,13 @@ q_create() {
 # ---------------------------------------------------------------------------
 # 虚拟机管理（virsh：开机/关机/断电/快照备份与恢复）
 # ---------------------------------------------------------------------------
-q_virsh() { # 已在 libvirt 组则免 sudo，否则 sudo
+q_virsh() { # 已在 libvirt 组则免 sudo，否则 sudo；LC_ALL=C 保证输出英文(中文 locale 下 virsh 会本地化 名称/活动)
     local g
     g=$(q_libvirt_group)
     if [ -n "$g" ] && id -nG | tr ' ' '\n' | grep -qx "$g"; then
-        virsh "$@"
+        LC_ALL=C virsh "$@"
     else
-        sudo virsh "$@"
+        sudo env LC_ALL=C virsh "$@"
     fi
 }
 
