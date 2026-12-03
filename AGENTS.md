@@ -397,6 +397,37 @@ desktop-toolkit/
     大多不登记），且可能含 `tmux` 这种能 `-c` 但并非 shell 的条目 —— 所以"是不是 shell"
     用 `"$p" -c true` 试跑判断，`nologin`/`false` 直接排除。
 
+### 9.1d QEMU / KVM（`modules/apps/qemu-installer.sh`）的发行版矩阵
+
+| 组件 | Fedora | Ubuntu | Debian | Arch |
+|---|---|---|---|---|
+| qemu | qemu-kvm | qemu-system-x86 | qemu-system-x86 | qemu-system-x86 |
+| qemu-img | qemu-img | qemu-utils | qemu-utils | qemu-img |
+| libvirt | libvirt | libvirt-daemon-system | libvirt-daemon-system | libvirt |
+| virsh | libvirt-client | libvirt-clients | libvirt-clients | （libvirt 自带） |
+| UEFI | edk2-ovmf | ovmf | ovmf | edk2-ovmf |
+| virt-install | virt-install | virtinst | virtinst | virt-install |
+| NAT DHCP | dnsmasq | dnsmasq-base | dnsmasq-base | dnsmasq |
+| 控制台 | virt-viewer | virt-viewer | virt-viewer | virt-viewer |
+| 图形管理 | virt-manager | virt-manager | virt-manager | virt-manager |
+| 网桥 | bridge-utils | bridge-utils | bridge-utils | （无，bridge 在 iproute2） |
+| 磁盘工具 | guestfs-tools | libguestfs-tools | libguestfs-tools | guestfs-tools |
+
+- **`qemu-utils` 是 Debian/Ubuntu 的名字**，Fedora/Arch 是 `qemu-img`；写错会让整批 dnf/pacman 事务失败。
+- **Fedora 的 OVMF 包是 `edk2-ovmf`**（不是 `edk-ovmf`）。
+- **Fedora 的 `libguestfs-tools` 是虚包**（由 `virt-win-reg` 提供，仅注册表工具）；磁盘工具在 `guestfs-tools`，
+  guestfish 在 `libguestfs`（`guestfs-tools` 会依赖它）。Arch 同理用 `guestfs-tools`。
+- **Arch 没有 `bridge-utils`**（`bridge` 命令在 iproute2 里）。
+- **Arch 上 libvirt 已含 virsh**，不要再把 `client` 列映射到 `libvirt`，否则 `pacman -S` 会报
+  `duplicate target`（脚本已对包列表去重）。
+- **Fedora 39+ 默认后端是模块化 daemon**：`90-default.preset` 启用 `virtqemud.socket`/`virtnetworkd.socket`，
+  `99-default-disable.preset` 是 `disable *`。不要硬编码 `systemctl enable --now libvirtd`，否则与
+  `virtqemud` 的 `Conflicts=` 打架；`q_backend()` 按 `virtqemud.socket` 是否 enabled 选择后端。
+- **默认 NAT 网络状态判断**：`virsh net-list` 的状态是 `active`/`inactive`（不是 `running`），
+  且 `$NF` 是 Persistent 列；用 `virsh net-info default` 的 `Active:` 字段判断。
+- **建机参数用数组传**：`sudo virt-install "${cmd#virt-install }"` 会把整条命令当成一个参数，
+  必须 `local -a args=(...)` 后 `sudo "${args[@]}"`（同时兼容 ISO 路径含空格）。
+
 ### 9.2 配置切换/卸载类脚本的三条铁律（`niri-shell-switch.sh` / `--uninstall` 踩过）
 
 1. **别用"增量注释 + 多次开关"做状态切换**。实测踩坑：`disable` 用 while-read 重写文件、

@@ -53,16 +53,16 @@ q_distro() {
 q_catalog() {
     cat <<'EOF'
 qemu|1|QEMU x86 模拟器——真正跑虚拟机的程序|qemu-kvm|qemu-system-x86|qemu-system-x86|qemu-system-x86
-utils|1|qemu-img 虚拟磁盘工具（建/转换/扩容镜像）|qemu-utils|qemu-utils|qemu-utils|qemu-utils
+utils|1|qemu-img 虚拟磁盘工具（建/转换/扩容镜像）|qemu-img|qemu-utils|qemu-utils|qemu-img
 libvirt|1|libvirt 管理框架 + 守护进程|libvirt|libvirt-daemon-system|libvirt-daemon-system|libvirt
-client|1|virsh 命令行管理虚拟机|libvirt-client|libvirt-clients|libvirt-clients|libvirt
-uefi|1|UEFI 固件 OVMF（装 Windows/新 Linux 必需）|edk-ovmf|ovmf|ovmf|edk2-ovmf
+client|1|virsh 命令行管理虚拟机|libvirt-client|libvirt-clients|libvirt-clients|
+uefi|1|UEFI 固件 OVMF（装 Windows/新 Linux 必需）|edk2-ovmf|ovmf|ovmf|edk2-ovmf
 virtinstall|1|virt-install 命令行快速建虚拟机|virt-install|virtinst|virtinst|virt-install
-dnsmasq|1|默认 NAT 网络 DHCP（VM 联网）|dnsmasq|dnsmasq|dnsmasq|dnsmasq
+dnsmasq|1|默认 NAT 网络 DHCP（VM 联网）|dnsmasq|dnsmasq-base|dnsmasq-base|dnsmasq
 viewer|0|virt-viewer 虚拟机控制台查看器|virt-viewer|virt-viewer|virt-viewer|virt-viewer
 manager|0|virt-manager 图形管理器（需 GNOME/KDE 桌面）|virt-manager|virt-manager|virt-manager|virt-manager
-bridge|0|bridge-utils 网桥工具（桥接/共享网络）|bridge-utils|bridge-utils|bridge-utils|bridge-utils
-guestfs|0|libguestfs 磁盘工具（挂载/拷贝 VM 磁盘）|libguestfs-tools|libguestfs-tools|libguestfs-tools|libguestfs-tools
+bridge|0|bridge-utils 网桥工具（桥接/共享网络）|bridge-utils|bridge-utils|bridge-utils|
+guestfs|0|libguestfs 磁盘工具（挂载/拷贝 VM 磁盘）|guestfs-tools|libguestfs-tools|libguestfs-tools|guestfs-tools
 EOF
 }
 
@@ -79,16 +79,45 @@ q_pkg() { # q_pkg <id> → 当前发行版包名（空=该发行版无此包）
     q_field "$1" "$col"
 }
 
-# libvirtd 服务单元名（Fedora/Arch: libvirtd；Debian 用 dbus-... 别名）
-q_libvirtd_unit() {
-    if systemctl list-unit-files 'dbus-org.freedesktop.libvirtd.service' 2>/dev/null | grep -q dbus-org.freedesktop; then
-        echo dbus-org.freedesktop.libvirtd
+# libvirt 后端：Fedora 39+ 默认启用模块化 daemon（virtqemud + virtnetworkd），
+# 其余发行版/场景仍用 libvirtd。以 virtqemud.socket 是否被 enable 为准。
+q_backend() {
+    if [ "$(systemctl is-enabled virtqemud.socket 2>/dev/null || true)" = enabled ]; then
+        echo virtqemud
     else
         echo libvirtd
     fi
 }
 
-# 当前用户可用的 libvirt 组名（Fedora/Arch=libvirt，Debian/Ubuntu=libvirtd）
+# 后端是否在运行（virtqemud 看 socket，libvirtd 看 service）
+q_backend_state() {
+    local be u st
+    be=$(q_backend)
+    if [ "$be" = virtqemud ]; then
+        for u in virtqemud.socket virtnetworkd.socket; do
+            st=$(systemctl is-active "$u" 2>/dev/null || true)
+            [ "${st:-inactive}" = active ] || { echo inactive; return 0; }
+        done
+        echo active
+    else
+        st=$(systemctl is-active libvirtd 2>/dev/null || true)
+        echo "${st:-inactive}"
+    fi
+}
+
+# 默认 NAT 网络是否 active（virsh 无权限时用 sudo）
+q_net_active() {
+    local out
+    out=$(virsh net-info default 2>/dev/null || true)
+    if [ -z "$out" ]; then
+        out=$(sudo virsh net-info default 2>/dev/null || true)
+    fi
+    printf '%s\n' "$out" \
+        | awk -F: '/^Active:/{gsub(/[ \t]/,"",$2); print $2}' \
+        | grep -qx yes
+}
+
+# 当前用户可用的 libvirt 组名（近期 Fedora/Debian/Ubuntu=libvirt，旧版 Debian 为 libvirtd）
 q_libvirt_group() {
     local g=""
     getent group libvirt >/dev/null 2>&1 && g="libvirt"
@@ -103,22 +132,35 @@ q_in_sel() {
 }
 
 # ---------------------------------------------------------------------------
-# 收尾：启动 libvirtd + 当前用户加入 libvirt 组 + 启用默认 NAT 网络
+# 收尾：启动 libvirt 后端 + 当前用户加入 libvirt 组 + 启用默认 NAT 网络
 # ---------------------------------------------------------------------------
 q_post_install() {
-    local unit grp st
-    # 1) 启用并启动 libvirtd（Debian 单元名是 dbus-org.freedesktop.libvirtd）
-    unit=$(q_libvirtd_unit)
-    if sudo systemctl enable --now "$unit" 2>/dev/null \
-        || sudo systemctl enable --now libvirtd 2>/dev/null; then
-        st=$(systemctl is-active "$unit" 2>/dev/null || true); st="${st:-unknown}"
-        if [ "$st" = active ]; then
-            q_log "✅ libvirtd 已启用并运行（$unit）"
+    local be grp st
+    # 1) 启用并启动 libvirt 后端
+    #    Fedora 39+ 默认用模块化 daemon（virtqemud/virtnetworkd），其余用 libvirtd。
+    be=$(q_backend)
+    if [ "$be" = virtqemud ]; then
+        if sudo systemctl enable --now virtqemud.socket virtnetworkd.socket 2>/dev/null; then
+            st=$(q_backend_state)
+            if [ "$st" = active ]; then
+                q_log "✅ libvirt 后端已启用并运行（virtqemud + virtnetworkd）"
+            else
+                q_log "⚠ libvirt 后端已 enable，当前状态 $st（重启后生效）"
+            fi
         else
-            q_log "⚠ libvirtd 已 enable，当前状态 $st（重启后生效）"
+            q_err "libvirt 后端启动失败。手动: sudo systemctl enable --now virtqemud.socket virtnetworkd.socket"
         fi
     else
-        q_err "libvirtd 启动失败（需确认包装上了）。手动: sudo systemctl enable --now $unit"
+        if sudo systemctl enable --now libvirtd 2>/dev/null; then
+            st=$(q_backend_state)
+            if [ "$st" = active ]; then
+                q_log "✅ libvirtd 已启用并运行"
+            else
+                q_log "⚠ libvirtd 已 enable，当前状态 $st（重启后生效）"
+            fi
+        else
+            q_err "libvirtd 启动失败（需确认包装上了）。手动: sudo systemctl enable --now libvirtd"
+        fi
     fi
     # 2) 当前用户加入 libvirt 组（免 sudo 管理虚拟机）
     grp=$(q_libvirt_group)
@@ -135,12 +177,14 @@ q_post_install() {
     fi
     # 3) 启用默认 NAT 网络（虚拟机联网）
     if q_has virsh; then
-        if virsh net-list 2>/dev/null | awk '{print $1,$NF}' | grep -q 'default running'; then
-            q_log "✅ 默认 NAT 网络 default 运行中"
+        if q_net_active; then
+            sudo virsh net-autostart default >/dev/null 2>&1 || true
+            q_log "✅ 默认 NAT 网络 default 运行中（已设为自启）"
+        elif sudo virsh net-start default 2>/dev/null; then
+            sudo virsh net-autostart default >/dev/null 2>&1 || true
+            q_log "✅ 默认 NAT 网络已启动并设为自启"
         else
-            sudo virsh net-start default 2>/dev/null && sudo virsh net-autostart default 2>/dev/null \
-                && q_log "✅ 默认 NAT 网络已启动并设为自启" \
-                || q_err "默认 NAT 网络启用失败。手动: sudo virsh net-start default"
+            q_err "默认 NAT 网络启用失败。手动: sudo virsh net-start default"
         fi
     fi
 }
@@ -188,8 +232,8 @@ q_install() {
         esac
     done
 
-    local -a pkgs=()
-    local pkg
+    local -a pkgs=() uniq=()
+    local pkg p
     while IFS='|' read -r i r _; do
         [ "$r" = 1 ] || continue
         pkg=$(q_pkg "$i"); [ -n "$pkg" ] && pkgs+=("$pkg")
@@ -198,9 +242,14 @@ q_install() {
         dt_checked "$i" || continue
         pkg=$(q_pkg "$i"); [ -n "$pkg" ] && pkgs+=("$pkg")
     done
+    # 去重（Arch 上 libvirt 可能被多行映射到同一个包，pacman 会报 duplicate target）
+    for p in "${pkgs[@]}"; do
+        q_in_sel "$p" "${uniq[@]}" || uniq+=("$p")
+    done
+    pkgs=("${uniq[@]}")
     [ "${#pkgs[@]}" -eq 0 ] && { q_err "当前发行版无可用包"; return 1; }
 
-    echo -e "  ${DT_YELLOW}⚠ 装完本脚本会代做: 启动 libvirtd + 把当前用户加入 $(q_libvirt_group) 组 + 启用默认 NAT 网络。${DT_NC}"
+    echo -e "  ${DT_YELLOW}⚠ 装完本脚本会代做: 启动 libvirt 后端 + 把当前用户加入 $(q_libvirt_group) 组 + 启用默认 NAT 网络。${DT_NC}"
     if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
         q_err "安装需 sudo 密码，但当前不是交互终端。请在终端里运行。"
         return 1
@@ -212,7 +261,7 @@ q_install() {
         ubuntu|debian) sudo apt-get update -qq && sudo apt-get install -y "${pkgs[@]}" || { q_err "安装失败。手动: sudo apt-get install -y ${pkgs[*]}"; return 1; } ;;
         arch) sudo pacman -S --needed --noconfirm "${pkgs[@]}" || { q_err "安装失败。手动: sudo pacman -S --needed ${pkgs[*]}"; return 1; } ;;
     esac
-    q_log "✅ 包安装完成，执行收尾（libvirtd + 用户组 + 默认网络）..."
+    q_log "✅ 包安装完成，执行收尾（libvirt 后端 + 用户组 + 默认网络）..."
     q_post_install
     echo -e "  ${DT_YELLOW}⚠ 若当前在虚拟机内且无 /dev/kvm（嵌套虚拟化未开），虚拟机只能 TCG 软模拟，较慢。${DT_NC}"
     echo
@@ -237,27 +286,26 @@ q_create() {
     disk=$(dt_ask_num "磁盘" "磁盘（GB）" "40" 8 500 8) || return 0
     [ -n "$disk" ] && [ "$disk" -ge 8 ] || { q_err "磁盘至少 8 GB"; return 1; }
     iso=$(dt_ask_text "安装镜像" "系统 ISO 的本地路径（留空则手动补 --location）" "") || return 0
-    local cmd
-    cmd="virt-install --name $name --memory $ram --vcpus $vcpu --disk size=$disk,format=qcow2 --boot uefi"
+    local -a args=(virt-install --name "$name" --memory "$ram" --vcpus "$vcpu" \
+        --disk "size=$disk,format=qcow2" --boot uefi)
     if [ -n "$iso" ]; then
         [ -f "$iso" ] || { q_err "ISO 不存在: $iso"; return 1; }
-        cmd="$cmd --cdrom $iso"
+        args+=(--cdrom "$iso")
     else
-        cmd="$cmd --location <你的系统镜像下载链接>"
+        echo -e "  ${DT_CYAN}请手动补全 --location 后执行：${DT_NC}"
+        echo "  ${args[*]} --location <你的系统镜像下载链接>"
+        return 0
     fi
-    q_log "将执行: $cmd"
-    if dt_confirm "用上述参数创建虚拟机？\n（virt-install 会下载/引导安装，需 sudo 或已加入 libvirt 组）"; then
-        if [ -n "$iso" ]; then
-            if id -nG | tr ' ' '\n' | grep -qx "$(q_libvirt_group)"; then
-                $cmd
-            else
-                sudo virt-install "${cmd#virt-install }"
-            fi
-            q_log "✅ 已创建: $name，用 virt-viewer $name 或 virt-manager 打开。"
+    q_log "将执行: ${args[*]}"
+    if dt_confirm "用上述参数创建虚拟机？\n（virt-install 会引导安装，需 sudo 或已加入 libvirt 组）"; then
+        local grp
+        grp=$(q_libvirt_group)
+        if [ -n "$grp" ] && id -nG | tr ' ' '\n' | grep -qx "$grp"; then
+            "${args[@]}"
         else
-            echo -e "  ${DT_CYAN}请手动补全 --location 后执行：${DT_NC}"
-            echo "  $cmd"
+            sudo "${args[@]}"
         fi
+        q_log "✅ 已创建: $name，用 virt-viewer $name 或 virt-manager 打开。"
     fi
 }
 
@@ -274,8 +322,9 @@ q_virsh() { # 已在 libvirt 组则免 sudo，否则 sudo
     fi
 }
 
-q_vm_list() { # 打印 "名字 状态" 两列
-    q_virsh list --all 2>/dev/null | awk 'NR>1 && $2!="" {print $2, $3}'
+q_vm_list() { # 打印 "名字 状态"（状态保留 "shut off" 两个词）
+    q_virsh list --all 2>/dev/null \
+        | awk '$1!="Id" && $2!="" {st=$3; if($4!="") st=st" "$4; print $2, st}'
 }
 
 # 选一台虚拟机；结果放全局 Q_PICK（不用 $( ) 捕获，否则 exit 杀不到本脚本）
@@ -347,7 +396,7 @@ q_manage() {
             back) return 0 ;;
             list)
                 echo -e "  ${DT_BOLD}═══ 虚拟机列表 ═══${DT_NC}"
-                q_virsh list --all 2>/dev/null || q_err "virsh 连接失败（libvirtd 未运行？）"
+                q_virsh list --all 2>/dev/null || q_err "virsh 连接失败（libvirt 后端未运行？）"
                 ;;
             start|shutdown|reboot)
                 q_pick_vm || return 0
@@ -404,7 +453,7 @@ q_virtio() {
 # 环境体检
 # ---------------------------------------------------------------------------
 q_doctor() {
-    local g unit st
+    local g be st
     echo -e "  ${DT_BOLD}═══ QEMU / KVM 环境体检 ═══${DT_NC}"
     # KVM
     if [ -e /dev/kvm ]; then
@@ -419,17 +468,19 @@ q_doctor() {
     done
     # UEFI 固件
     local fw=""
-    for p in /usr/share/edk2/ovmf/OVMF_CODE.4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/x64/OVMF_CODE.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd /usr/share/OVMF/OVMF.fd; do
+    for p in /usr/share/edk2/ovmf/OVMF_CODE.fd /usr/share/OVMF/OVMF_CODE.fd \
+             /usr/share/edk2/x64/OVMF_CODE.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd \
+             /usr/share/OVMF/OVMF.fd; do
         [ -f "$p" ] && fw="$p" && break
     done
     if [ -n "$fw" ]; then echo "  ${DT_GREEN}✓${DT_NC} UEFI 固件: $fw"; else echo "  ${DT_RED}✗${DT_NC} UEFI 固件: 未找到 OVMF（装新系统必需）"; fi
-    # libvirtd 服务（按 AGENTS.md: 用 || true 保留输出，避免双写）
-    unit=$(q_libvirtd_unit)
-    st=$(systemctl is-active "$unit" 2>/dev/null || true); st="${st:-inactive}"
+    # libvirt 后端（Fedora 39+ 是 virtqemud/virtnetworkd，其余 libvirtd）
+    be=$(q_backend)
+    st=$(q_backend_state)
     if [ "$st" = active ]; then
-        echo "  ${DT_GREEN}✓${DT_NC} libvirtd: 运行中（$unit）"
+        echo "  ${DT_GREEN}✓${DT_NC} libvirt 后端: 运行中（$be）"
     else
-        echo "  ${DT_RED}✗${DT_NC} libvirtd: 未运行（$st，单元 $unit）→ 先 1. 一键安装"
+        echo "  ${DT_RED}✗${DT_NC} libvirt 后端: 未运行（$st，后端 $be）→ 先 1. 一键安装"
     fi
     # 用户组
     g=$(q_libvirt_group)
@@ -441,10 +492,12 @@ q_doctor() {
         echo "  ${DT_YELLOW}⚠${DT_NC} 用户组: 当前用户不在 $g（需 sudo 管理；1. 一键安装会加入）"
     fi
     # 默认 NAT 网络
-    if q_has virsh && virsh net-list 2>/dev/null | awk '{print $1,$NF}' | grep -q 'default running'; then
-        echo "  ${DT_GREEN}✓${DT_NC} 默认网络: default NAT 运行中（虚拟机可直接联网）"
-    else
-        echo "  ${DT_YELLOW}⚠${DT_NC} 默认网络: default NAT 未运行（1. 一键安装会启用）"
+    if q_has virsh; then
+        if q_net_active; then
+            echo "  ${DT_GREEN}✓${DT_NC} 默认网络: default NAT 运行中（虚拟机可直接联网）"
+        else
+            echo "  ${DT_YELLOW}⚠${DT_NC} 默认网络: default NAT 未运行（1. 一键安装会启用）"
+        fi
     fi
     # 磁盘空间（虚拟机镜像落盘位置）
     local av
@@ -484,8 +537,7 @@ q_usage() {
     echo
     echo -e "  ${DT_YELLOW}常见坑:${DT_NC}"
     echo "    · 无 /dev/kvm（虚拟机内未开嵌套虚拟化）→ TCG 软模拟很慢，建议装轻量系统"
-    echo "    · Ubuntu/Debian 需 universe/non-free 源才装得到 virt-manager/virt-viewer"
-    echo "    · 极新的 Ubuntu 若 qemu-system-x86 报歧义，改装 qemu-system-x86-standard"
+    echo "    · Ubuntu 需 universe 源才装得到 virt-manager / virt-viewer / libguestfs-tools"
     echo "    · Windows 客户机建议 UEFI + virtio 驱动 → 菜单 4. 下载 virtio-win ISO"
 }
 
